@@ -49,7 +49,8 @@ export const PuzzleInteractionModal: React.FC<PuzzleInteractionModalProps> = ({ 
           {hotspot.id === 'breaker_box' && (
             <button className="lab-btn lab-btn-primary" disabled={powered || !hasFuel} onClick={() => {
               const result = act({ type: 'COMPLETE_PUZZLE', target: MISSIONS.generator });
-              setFeedback(result.ok ? 'Generator running. The Core Bulkhead is open.' : result.message);
+              if (result.ok) onClose();
+              else setFeedback(result.message);
             }}>
               {powered ? 'Generator running' : hasFuel ? 'Pour fuel and start generator' : 'Find fuel in the Supply Locker'}
             </button>
@@ -90,7 +91,6 @@ export const PuzzleInteractionModal: React.FC<PuzzleInteractionModalProps> = ({ 
                 setFeedback(result.message);
                 return;
               }
-              act({ type: 'END_GAME', ending: 'ESCAPE' });
               onClose();
             }}>
               <input className="lab-input" aria-label="Exit code" inputMode="numeric" maxLength={3}

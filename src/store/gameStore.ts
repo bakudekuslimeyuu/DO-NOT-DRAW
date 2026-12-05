@@ -591,7 +591,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           if (!nextUnlocked.includes('imagination_core')) nextUnlocked.push('imagination_core');
           nextObjective = 'Power restored. Enter the Imagination Core Bulkhead.';
         } else if (pid === 'puzzle_final_containment') {
-          nextObjective = 'Exit unlocked.';
+          nextObjective = 'Exit unlocked. Run to the surface hatch on the east wall.';
         }
 
         set({
@@ -699,6 +699,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         const ending = action.ending || 'ESCAPE';
         set({
           endingType: ending,
+          stability: ending === 'ASSIMILATION' ? 0 : state.stability,
           phase: 'ENDING',
         });
         return { ok: true, message: `Ending triggered: ${ending}.` };
