@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useGameStore } from './store/gameStore';
 import { fetchServerHealth } from './utils/api';
 import { TitleScreen } from './components/TitleScreen';
@@ -8,6 +8,12 @@ import { MonsterReveal } from './components/MonsterReveal';
 import { GameSession } from './components/GameSession';
 import { EndGameReport } from './components/EndGameReport';
 import { JumpscareOverlay } from './components/JumpscareOverlay';
+import { EndingCutscene } from './components/EndingCutscene';
+
+const ENDING_VIDEOS: Partial<Record<string, string>> = {
+  ESCAPE: '/videos/ending_good.mp4', // entered the final exit code
+  ASSIMILATION: '/videos/ending_bad.mp4', // caught with no hearts left
+};
 
 export const App: React.FC = () => {
   const phase = useGameStore((s) => s.phase);
@@ -15,6 +21,15 @@ export const App: React.FC = () => {
   const resetToTitle = useGameStore((s) => s.resetToTitle);
   const settings = useGameStore((s) => s.settings);
   const setServerHealth = useGameStore((s) => s.setServerHealth);
+  const [cutsceneDone, setCutsceneDone] = useState(false);
+
+  // Each new ending plays its video again.
+  useEffect(() => {
+    if (phase !== 'ENDING') setCutsceneDone(false);
+  }, [phase]);
+
+  const endingVideo = endingType ? ENDING_VIDEOS[endingType] : undefined;
+  const showCutscene = phase === 'ENDING' && !!endingVideo && !cutsceneDone;
 
   useEffect(() => {
     void fetchServerHealth().then(setServerHealth);
@@ -27,7 +42,8 @@ export const App: React.FC = () => {
       {phase === 'DRAW_MONSTER' && <MonsterDrawPhase />}
       {phase === 'MONSTER_REVEAL' && <MonsterReveal />}
       {phase === 'PLAYING' && <GameSession />}
-      {phase === 'ENDING' && (endingType === 'ESCAPE' ? (
+      {showCutscene && <EndingCutscene src={endingVideo!} onFinished={() => setCutsceneDone(true)} />}
+      {phase === 'ENDING' && !showCutscene && (endingType === 'ESCAPE' ? (
         <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#050507' }}>
           <section className="lab-panel" style={{ padding: 24, textAlign: 'center' }}>
             <h1>You escaped LAB-09</h1>

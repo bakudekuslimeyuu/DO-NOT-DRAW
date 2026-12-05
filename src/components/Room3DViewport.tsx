@@ -461,6 +461,14 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
             setScareOverlay({ fadeBlack: 0, staticBurst: 0, windowCrackAlpha: 0 });
             if (req.sequence === 'MAIN_LUNGE' || req.sequence === 'BEHIND_YOU') {
               useGameStore.getState().addDialogue('ECHO', 'It remembers who drew it.');
+<<<<<<< HEAD
+=======
+              // Damage only after the generator is restored; one catch = one heart (HUD hearts: >66 / >33 / >0),
+              // so the 3rd catch ends the run.
+              if (applyDamage && state.completedPuzzles.includes(MISSIONS.generator)) {
+                useGameStore.getState().executeGameAction({ type: 'REDUCE_STABILITY', value: 34 });
+              }
+>>>>>>> 0338549957e02dc2e31bb6c8219946f579faf94b
             }
           },
         });
