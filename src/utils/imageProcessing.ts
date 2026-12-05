@@ -125,7 +125,7 @@ export async function isolateDrawingFromPaper(
 }
 
 /**
- * Generates a creepy hand-sketched test creature on lined notebook paper
+ * Generates a creepy lo-fi hand-sketched SpongeBob / Soaker doodle on lined notebook paper
  * so players/judges can test immediately even without a webcam or paper handy.
  */
 export function generateSampleSketchDataUrl(): string {
@@ -135,96 +135,166 @@ export function generateSampleSketchDataUrl(): string {
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  // Off-white paper background
+  // Off-white notebook paper background
   ctx.fillStyle = '#f3efe6';
   ctx.fillRect(0, 0, 512, 512);
 
   // Subtle notebook lines
-  ctx.strokeStyle = 'rgba(140, 170, 210, 0.22)';
+  ctx.strokeStyle = 'rgba(140, 170, 210, 0.24)';
   ctx.lineWidth = 1;
-  for (let y = 40; y < 512; y += 28) {
+  for (let y = 36; y < 512; y += 26) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(512, y);
     ctx.stroke();
   }
 
-  // Hand-drawn jagged horror creature (antlered/horned multi-eyed entity inspired by sketchbook horror)
   ctx.strokeStyle = '#18181b';
   ctx.fillStyle = '#18181b';
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Head & torso outline
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(190, 210);
-  ctx.quadraticCurveTo(256, 130, 322, 210);
-  ctx.quadraticCurveTo(345, 295, 295, 345);
-  ctx.lineTo(256, 375);
-  ctx.lineTo(217, 345);
-  ctx.quadraticCurveTo(167, 295, 190, 210);
-  ctx.stroke();
-
-  // Branching antlers/horns
-  ctx.lineWidth = 4;
-  const drawBranch = (x1: number, y1: number, x2: number, y2: number) => {
+  const drawLine = (x1: number, y1: number, x2: number, y2: number) => {
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
   };
-  drawBranch(210, 175, 135, 95);
-  drawBranch(168, 132, 120, 135);
-  drawBranch(152, 114, 155, 65);
-  drawBranch(302, 175, 380, 92);
-  drawBranch(345, 132, 395, 138);
-  drawBranch(358, 115, 360, 62);
 
-  // Four asymmetrical eerie eyes
-  const eyes = [
-    [224, 232, 14],
-    [288, 228, 15],
-    [256, 200, 10],
-    [256, 252, 8],
+  // Wobbly hand-drawn rectangular sponge body (double-stroked for lo-fi pen feel)
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(168, 128);
+  ctx.quadraticCurveTo(256, 118, 344, 130);
+  ctx.quadraticCurveTo(356, 240, 338, 348);
+  ctx.quadraticCurveTo(256, 360, 172, 346);
+  ctx.quadraticCurveTo(156, 238, 168, 128);
+  ctx.stroke();
+
+  // Scouring-pad scalp line across top
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(168, 152);
+  ctx.quadraticCurveTo(256, 146, 345, 154);
+  ctx.stroke();
+  for (let x = 176; x < 340; x += 12) {
+    drawLine(x, 128, x - 4, 152);
+  }
+
+  // Sketched sponge pores & rotten cavities
+  const pores = [
+    [192, 172, 10],
+    [322, 174, 11],
+    [186, 256, 9],
+    [326, 260, 10],
+    [256, 164, 7],
+    [196, 322, 8],
+    [318, 326, 9],
   ];
-  eyes.forEach(([cx, cy, r]) => {
-    ctx.lineWidth = 3;
+  ctx.lineWidth = 2.5;
+  pores.forEach(([px, py, pr]) => {
     ctx.beginPath();
-    ctx.ellipse(cx, cy, r, r * 0.72, 0, 0, Math.PI * 2);
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.35, 0, Math.PI * 2);
+    ctx.arc(px + 1, py + 1, pr * 0.45, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  // Wide jagged grin
+  // Two huge mismatched bulging eyes + veins
+  const drawEye = (cx: number, cy: number, rx: number, ry: number) => {
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, rx * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    // tiny stress veins
+    ctx.lineWidth = 1.2;
+    drawLine(cx - rx + 4, cy - 4, cx - rx * 0.45, cy - 2);
+    drawLine(cx + rx - 4, cy + 5, cx + rx * 0.45, cy + 2);
+  };
+  drawEye(222, 206, 28, 34);
+  drawEye(292, 204, 25, 31);
+
+  // Small crooked sponge nose
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(256, 236, 9, Math.PI * 0.9, Math.PI * 2.1);
+  ctx.stroke();
+
+  // Wide gaping jagged horror mouth + needle teeth + lolling tongue
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(205, 295);
-  ctx.quadraticCurveTo(256, 338, 307, 292);
+  ctx.moveTo(192, 320);
+  ctx.quadraticCurveTo(256, 244, 320, 320);
+  ctx.quadraticCurveTo(256, 336, 192, 320);
   ctx.stroke();
-  ctx.lineWidth = 2.5;
-  for (let x = 216; x <= 296; x += 13) {
-    drawBranch(x, 296, x + 5, 322);
+
+  // Needle teeth along upper & lower jaw
+  ctx.lineWidth = 2.4;
+  for (let x = 204; x <= 308; x += 14) {
+    drawLine(x, 280, x + 3, 298);
+    drawLine(x + 2, 324, x + 5, 308);
   }
 
-  // Long clawed limbs reaching outward
+  // Lolling tongue
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(244, 318);
+  ctx.quadraticCurveTo(256, 286, 272, 294);
+  ctx.quadraticCurveTo(278, 322, 260, 336);
+  ctx.stroke();
+
+  // Absurdly long U-swooping noodle arms rising into splayed 5-finger clawed hands
+  const drawSwoopArm = (side: -1 | 1) => {
+    const startX = side === -1 ? 166 : 344;
+    const lowX = side === -1 ? 105 : 407;
+    const handX = side === -1 ? 76 : 436;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(startX, 290);
+    ctx.bezierCurveTo(lowX, 395, handX - side * 12, 370, handX, 178);
+    ctx.stroke();
+
+    // Pierced palm + 5 crooked claws
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(handX, 160, 22, 24, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(handX, 162, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    const fingers = [-28, -14, 0, 14, 28];
+    fingers.forEach((fx, idx) => {
+      const tipY = 104 + Math.abs(idx - 2) * 10;
+      drawLine(handX + fx * 0.6, 140, handX + fx * 1.4, tipY);
+    });
+  };
+  drawSwoopArm(-1);
+  drawSwoopArm(1);
+
+  // Twig legs: left black boot, right torn exposing white bone!
   ctx.lineWidth = 4.5;
-  drawBranch(192, 315, 110, 380);
-  drawBranch(110, 380, 82, 412);
-  drawBranch(110, 380, 98, 426);
-  drawBranch(110, 380, 124, 422);
+  drawLine(222, 350, 222, 424);
+  // Left black boot
+  ctx.fillRect(206, 422, 28, 32);
 
-  drawBranch(320, 315, 405, 382);
-  drawBranch(405, 382, 434, 414);
-  drawBranch(405, 382, 416, 428);
-  drawBranch(405, 382, 392, 422);
+  // Right twig leg + exposed bone end
+  drawLine(292, 350, 292, 405);
+  ctx.lineWidth = 3;
+  drawLine(292, 405, 292, 444);
+  ctx.beginPath();
+  ctx.arc(286, 448, 7, 0, Math.PI * 2);
+  ctx.arc(298, 448, 7, 0, Math.PI * 2);
+  ctx.stroke();
 
-  // Scratchy cross-hatching
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i < 14; i++) {
-    drawBranch(195 + i * 8, 345, 205 + i * 8, 365);
+  // Lo-fi pen cross-hatching shadow under the sponge
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 16; i++) {
+    drawLine(176 + i * 10, 354, 184 + i * 10, 366);
   }
 
   return canvas.toDataURL('image/jpeg', 0.9);
