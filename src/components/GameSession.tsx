@@ -14,7 +14,7 @@ import {
   apiHorrorDirector,
 } from '../utils/api';
 import { isolateDrawingFromPaper } from '../utils/imageProcessing';
-import { RoomViewport } from './RoomViewport';
+import { Room3DViewport } from './Room3DViewport';
 import { HUD } from './HUD';
 import { CameraScanner } from './CameraScanner';
 import { EchoTerminal } from './EchoTerminal';
@@ -49,6 +49,7 @@ export const GameSession: React.FC = () => {
   const [scannerMode, setScannerMode] = useState<'NONE' | 'OBJECT' | 'SKETCH_TOOL' | 'SKETCH_COMPANION'>('NONE');
   const [showEcho, setShowEcho] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Risk/Reward confirmation modal state before committing a scanned object or sketchbook item
   const [pendingObject, setPendingObject] = useState<{
@@ -65,6 +66,41 @@ export const GameSession: React.FC = () => {
     const paused = scannerMode !== 'NONE' || showSettings || Boolean(pendingObject) || Boolean(pendingSketch);
     setTimerPaused(paused);
   }, [scannerMode, showSettings, pendingObject, pendingSketch, setTimerPaused]);
+
+  // Quick hotkeys [1] Scan Object, [2] Sketchbook, [3] ECHO, [I] Inventory
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (scannerMode !== 'NONE' || showEcho || showSettings || selectedHotspot || pendingObject || pendingSketch) {
+        if (e.code === 'Escape') {
+          setSelectedHotspot(null);
+          setShowEcho(false);
+          setShowSettings(false);
+          setDrawerOpen(false);
+        }
+        return;
+      }
+      if (e.key === '1') {
+        if (document.pointerLockElement) document.exitPointerLock();
+        soundEngine.playClick();
+        setScannerMode('OBJECT');
+      } else if (e.key === '2') {
+        if (document.pointerLockElement) document.exitPointerLock();
+        soundEngine.playClick();
+        setScannerMode('SKETCH_TOOL');
+      } else if (e.key === '3') {
+        if (document.pointerLockElement) document.exitPointerLock();
+        soundEngine.playClick();
+        setShowEcho(true);
+      } else if (e.key.toLowerCase() === 'i') {
+        if (document.pointerLockElement) document.exitPointerLock();
+        soundEngine.playClick();
+        setDrawerOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [scannerMode, showEcho, showSettings, selectedHotspot, pendingObject, pendingSketch]);
 
   // 1-second game clock
   useEffect(() => {
@@ -310,24 +346,42 @@ export const GameSession: React.FC = () => {
     executeGameAction({ type: 'REMOVE_ITEM', target: item.id });
   };
 
+  const uiBlocking = Boolean(
+    selectedHotspot ||
+      scannerMode !== 'NONE' ||
+      showEcho ||
+      showSettings ||
+      drawerOpen ||
+      pendingObject ||
+      pendingSketch
+  );
+
   return (
     <>
-      <RoomViewport onSelectHotspot={setSelectedHotspot} />
+      <Room3DViewport onSelectHotspot={setSelectedHotspot} uiBlocking={uiBlocking} />
 
       <HUD
+        drawerOpen={drawerOpen}
+        onToggleDrawer={() => setDrawerOpen((v) => !v)}
         onOpenObjectScanner={() => {
           soundEngine.playClick();
+          setDrawerOpen(false);
           setScannerMode('OBJECT');
         }}
         onOpenSketchbook={() => {
           soundEngine.playClick();
+          setDrawerOpen(false);
           setScannerMode('SKETCH_TOOL');
         }}
         onOpenEcho={() => {
           soundEngine.playClick();
+          setDrawerOpen(false);
           setShowEcho(true);
         }}
-        onOpenSettings={() => setShowSettings(true)}
+        onOpenSettings={() => {
+          setDrawerOpen(false);
+          setShowSettings(true);
+        }}
         onUseItem={handleUseInventoryItem}
         onUseCompanion={() => {
           soundEngine.playScanComplete();
