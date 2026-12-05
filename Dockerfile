@@ -1,17 +1,25 @@
-# DO NOT DRAW — Cloud Run image (Express serves the built Vite client + Gemini API)
-FROM node:20-slim AS build
+# Multi-stage production Dockerfile for Google Cloud Run
+FROM node:22-slim AS builder
 WORKDIR /app
+
 COPY package*.json ./
 RUN npm ci
+
 COPY . .
 RUN npm run build
 
-FROM node:20-slim
+FROM node:22-slim AS runner
 WORKDIR /app
+
 ENV NODE_ENV=production
+ENV PORT=8080
+
 COPY package*.json ./
 RUN npm ci --omit=dev
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/dist-server ./dist-server
-# Cloud Run sets PORT (8080); GEMINI_API_KEY is passed in at deploy time, never baked in.
+
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/dist-server ./dist-server
+COPY --from=builder /app/public ./public
+
+EXPOSE 8080
 CMD ["node", "dist-server/server/index.js"]
