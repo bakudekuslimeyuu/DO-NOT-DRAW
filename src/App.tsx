@@ -1,0 +1,41 @@
+import React, { useEffect } from 'react';
+import { useGameStore } from './store/gameStore';
+import { fetchServerHealth } from './utils/api';
+import { TitleScreen } from './components/TitleScreen';
+import { CalibrationScreen } from './components/CalibrationScreen';
+import { OpeningCinematic } from './components/OpeningCinematic';
+import { MonsterDrawPhase } from './components/MonsterDrawPhase';
+import { MonsterReveal } from './components/MonsterReveal';
+import { GameSession } from './components/GameSession';
+import { EndGameReport } from './components/EndGameReport';
+import { JumpscareOverlay } from './components/JumpscareOverlay';
+
+export const App: React.FC = () => {
+  const phase = useGameStore((s) => s.phase);
+  const settings = useGameStore((s) => s.settings);
+  const setServerHealth = useGameStore((s) => s.setServerHealth);
+
+  useEffect(() => {
+    void fetchServerHealth().then(setServerHealth);
+  }, [setServerHealth]);
+
+  return (
+    <div className={settings.reducedMotion ? 'reduced-motion' : undefined}>
+      {phase === 'TITLE' && <TitleScreen />}
+      {phase === 'CALIBRATION' && <CalibrationScreen />}
+      {phase === 'OPENING' && <OpeningCinematic />}
+      {phase === 'DRAW_MONSTER' && <MonsterDrawPhase />}
+      {phase === 'MONSTER_REVEAL' && <MonsterReveal />}
+      {phase === 'PLAYING' && <GameSession />}
+      {phase === 'ENDING' && <EndGameReport />}
+
+      {/* Persistent Analog Horror Overlays */}
+      <JumpscareOverlay />
+      <div className="vignette-overlay" />
+      <div className="film-grain" />
+      <div className="crt-scanlines" />
+    </div>
+  );
+};
+
+export default App;

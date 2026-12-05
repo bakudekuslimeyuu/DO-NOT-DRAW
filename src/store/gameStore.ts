@@ -1,0 +1,662 @@
+import { create } from 'zustand';
+import type {
+  GamePhase,
+  RoomId,
+  LightingState,
+  MonsterProfile,
+  InventoryItem,
+  CompanionEntity,
+  EchoDialogueEntry,
+  HorrorEventType,
+  EndingType,
+  SettingsState,
+  ActiveEffect,
+  GameAction,
+} from '../../shared/types';
+import { ROOMS } from '../data/rooms';
+import { soundEngine } from '../audio/soundEngine';
+import type { ServerHealth } from '../utils/api';
+
+export interface JumpscareTrigger {
+  id: number;
+  style: 'CLOSEUP' | 'GLITCH_FLASH' | 'SHADOW_LUNGE';
+  caption?: string;
+}
+
+export interface HorrorBanner {
+  id: number;
+  title: string;
+  message: string;
+  severity: 'info' | 'warning' | 'danger';
+}
+
+interface GameStoreState {
+  phase: GamePhase;
+  demoMode: boolean;
+  offlineFallbackEnabled: boolean;
+  serverHealth: ServerHealth;
+
+  // Permissions
+  cameraStatus: 'unknown' | 'granted' | 'denied';
+  micStatus: 'unknown' | 'granted' | 'denied';
+
+  // Core Gameplay State
+  currentRoom: RoomId;
+  lighting: LightingState;
+  inventory: InventoryItem[];
+  inkEnergy: number;
+  stability: number;
+  threatLevel: number;
+  shieldActive: boolean;
+
+  // Monster & Companion
+  monsterProfile: MonsterProfile | null;
+  monsterRawImage: string | null;
+  monsterSpriteUrl: string | null;
+  monsterLocation: RoomId;
+  monsterDistractedUntil: number;
+  activeCompanion: CompanionEntity | null;
+
+  // Progression
+  completedPuzzles: string[];
+  discoveredClues: string[];
+  unlockedRooms: RoomId[];
+  activeEffects: ActiveEffect[];
+  scannedObjectsLog: string[];
+  materializedDrawingsLog: string[];
+  encounterCount: number;
+  wallDrawingVisible: boolean;
+  cameraCorruptedUntil: number;
+
+  // Timer
+  timeRemainingSeconds: number;
+  totalDurationSeconds: number;
+  timerPaused: boolean;
+
+  // Narrative & Events
+  dialogueHistory: EchoDialogueEntry[];
+  latestSubtitle: string | null;
+  horrorEventHistory: HorrorEventType[];
+  lastHorrorEventAt: number;
+  currentObjective: string;
+  endingType: EndingType | null;
+
+  // Visual overlays
+  activeJumpscare: JumpscareTrigger | null;
+  activeBanner: HorrorBanner | null;
+
+  // Settings
+  settings: SettingsState;
+
+  // Actions
+  setPhase: (phase: GamePhase) => void;
+  setDemoMode: (demo: boolean) => void;
+  setOfflineFallbackEnabled: (enabled: boolean) => void;
+  setServerHealth: (health: ServerHealth) => void;
+  setPermissions: (cam: 'unknown' | 'granted' | 'denied', mic: 'unknown' | 'granted' | 'denied') => void;
+  setMonsterData: (profile: MonsterProfile, rawImage: string, spriteUrl: string) => void;
+  setActiveCompanion: (companion: CompanionEntity) => void;
+  useCompanionAbility: () => string;
+  addDialogue: (speaker: 'ECHO' | 'PLAYER' | 'SYSTEM', text: string, tone?: string) => void;
+  clearSubtitle: () => void;
+  showBanner: (title: string, message: string, severity?: 'info' | 'warning' | 'danger') => void;
+  triggerJumpscare: (style?: JumpscareTrigger['style'], caption?: string) => void;
+  clearJumpscare: () => void;
+  setTimerPaused: (paused: boolean) => void;
+  tickSecond: () => void;
+  updateSettings: (partial: Partial<SettingsState>) => void;
+  executeGameAction: (action: GameAction) => { ok: boolean; message: string };
+  logScannedObject: (name: string) => void;
+  logMaterializedDrawing: (name: string) => void;
+  startNewGame: (demoMode: boolean) => void;
+  resetToTitle: () => void;
+}
+
+const DEFAULT_SETTINGS: SettingsState = {
+  masterVolume: 0.7,
+  voiceVolume: 0.85,
+  sfxVolume: 0.75,
+  horrorIntensity: 'NORMAL',
+  jumpscaresEnabled: true,
+  flashingEffects: true,
+  reducedMotion: false,
+  subtitlesEnabled: true,
+  untimedMode: false,
+};
+
+function createInitialPlayState(demoMode: boolean) {
+  return {
+    currentRoom: 'containment_chamber' as RoomId,
+    lighting: 'NORMAL' as LightingState,
+    inventory: [] as InventoryItem[],
+    inkEnergy: 100,
+    stability: 100,
+    threatLevel: demoMode ? 25 : 10,
+    shieldActive: false,
+    monsterProfile: null as MonsterProfile | null,
+    monsterRawImage: null as string | null,
+    monsterSpriteUrl: null as string | null,
+    monsterLocation: 'observation_corridor' as RoomId,
+    monsterDistractedUntil: 0,
+    activeCompanion: null as CompanionEntity | null,
+    completedPuzzles: [] as string[],
+    discoveredClues: [] as string[],
+    unlockedRooms: ['containment_chamber'] as RoomId[],
+    activeEffects: [] as ActiveEffect[],
+    scannedObjectsLog: [] as string[],
+    materializedDrawingsLog: [] as string[],
+    encounterCount: 0,
+    wallDrawingVisible: false,
+    cameraCorruptedUntil: 0,
+    timeRemainingSeconds: demoMode ? 180 : 480,
+    totalDurationSeconds: demoMode ? 180 : 480,
+    timerPaused: false,
+    dialogueHistory: [] as EchoDialogueEntry[],
+    latestSubtitle: null as string | null,
+    horrorEventHistory: [] as HorrorEventType[],
+    lastHorrorEventAt: 0,
+    currentObjective: ROOMS.containment_chamber.defaultObjective,
+    endingType: null as EndingType | null,
+    activeJumpscare: null as JumpscareTrigger | null,
+    activeBanner: null as HorrorBanner | null,
+  };
+}
+
+export const useGameStore = create<GameStoreState>((set, get) => ({
+  phase: 'TITLE',
+  demoMode: false,
+  offlineFallbackEnabled: false,
+  serverHealth: {
+    ok: true,
+    geminiConfigured: false,
+    model: 'gemini-2.5-flash',
+    offlineSampleMode: true,
+  },
+  cameraStatus: 'unknown',
+  micStatus: 'unknown',
+  settings: DEFAULT_SETTINGS,
+  ...createInitialPlayState(false),
+
+  setPhase: (phase) => set({ phase }),
+  setDemoMode: (demoMode) => set({ demoMode }),
+  setOfflineFallbackEnabled: (offlineFallbackEnabled) => set({ offlineFallbackEnabled }),
+  setServerHealth: (serverHealth) => set({ serverHealth }),
+  setPermissions: (cameraStatus, micStatus) => set({ cameraStatus, micStatus }),
+
+  setMonsterData: (monsterProfile, monsterRawImage, monsterSpriteUrl) =>
+    set({
+      monsterProfile,
+      monsterRawImage,
+      monsterSpriteUrl,
+      monsterLocation: 'observation_corridor',
+    }),
+
+  setActiveCompanion: (companion) =>
+    set((state) => ({
+      activeCompanion: companion,
+      materializedDrawingsLog: [...state.materializedDrawingsLog, `Companion: ${companion.name}`],
+    })),
+
+  useCompanionAbility: () => {
+    const state = get();
+    const comp = state.activeCompanion;
+    if (!comp || comp.usesRemaining <= 0) {
+      return 'Your companion has no ink remaining.';
+    }
+
+    let resultMsg = '';
+    const remaining = comp.usesRemaining - 1;
+
+    switch (comp.supportAbility) {
+      case 'SCOUT_ROOM':
+        resultMsg = `${comp.name} scouts ahead: Your monster is currently in ${ROOMS[state.monsterLocation].name}. Threat drops by 12.`;
+        state.executeGameAction({ type: 'REDUCE_THREAT', value: 12 });
+        break;
+      case 'THREAT_SENSE':
+        resultMsg = `${comp.name} senses vibrations and warns you before an ambush. Threat reduced by 18.`;
+        state.executeGameAction({ type: 'REDUCE_THREAT', value: 18 });
+        break;
+      case 'RETRIEVE_ITEM':
+        if (!state.completedPuzzles.includes('puzzle_vent_card')) {
+          state.executeGameAction({ type: 'COMPLETE_PUZZLE', target: 'puzzle_vent_card' });
+          resultMsg = `${comp.name} squeezes through the ventilation grille and drags back the Level-2 Access Card!`;
+        } else {
+          state.executeGameAction({ type: 'RESTORE_INK', value: 15 });
+          resultMsg = `${comp.name} scavenges spilled ink from the vents (+15 Ink Energy).`;
+        }
+        break;
+      case 'TEMP_SHIELD':
+        state.executeGameAction({ type: 'ACTIVATE_SHIELD', value: 30 });
+        resultMsg = `${comp.name} wraps around you as a living paper barrier! Next monster attack will be blocked.`;
+        break;
+      case 'CLUE_VISION':
+        if (state.currentRoom === 'observation_corridor' && !state.completedPuzzles.includes('puzzle_dark_corridor')) {
+          state.executeGameAction({ type: 'COMPLETE_PUZZLE', target: 'puzzle_dark_corridor' });
+          resultMsg = `${comp.name}’s glowing eyes illuminate the dark corridor safely!`;
+        } else {
+          state.executeGameAction({ type: 'REVEAL_CLUE', target: 'clue_echo_truth_1' });
+          resultMsg = `${comp.name} highlights hidden frequency markings etched into the wall: 09-4-7.`;
+        }
+        break;
+    }
+
+    set({
+      activeCompanion: remaining > 0 ? { ...comp, usesRemaining: remaining } : null,
+    });
+    return resultMsg;
+  },
+
+  addDialogue: (speaker, text, tone) => {
+    const entry: EchoDialogueEntry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      speaker,
+      text,
+      timestamp: Date.now(),
+      tone,
+    };
+    set((state) => ({
+      dialogueHistory: [...state.dialogueHistory.slice(-30), entry],
+      latestSubtitle: speaker === 'ECHO' ? text : state.latestSubtitle,
+    }));
+    if (speaker === 'ECHO') {
+      soundEngine.speakEcho(text);
+    }
+  },
+
+  clearSubtitle: () => set({ latestSubtitle: null }),
+
+  showBanner: (title, message, severity = 'info') => {
+    const id = Date.now();
+    set({ activeBanner: { id, title, message, severity } });
+    setTimeout(() => {
+      if (get().activeBanner?.id === id) {
+        set({ activeBanner: null });
+      }
+    }, 5200);
+  },
+
+  triggerJumpscare: (style = 'CLOSEUP', caption) => {
+    const { settings } = get();
+    soundEngine.playJumpscare();
+    if (!settings.jumpscaresEnabled || settings.horrorIntensity === 'LOW') {
+      get().showBanner(
+        'ENTITY DETECTED',
+        caption || 'A cold presence brushes past the glass behind you.',
+        'danger'
+      );
+      return;
+    }
+    const id = Date.now();
+    set((state) => ({
+      activeJumpscare: { id, style, caption },
+      encounterCount: state.encounterCount + 1,
+    }));
+    setTimeout(() => {
+      if (get().activeJumpscare?.id === id) {
+        set({ activeJumpscare: null });
+      }
+    }, 1450);
+  },
+
+  clearJumpscare: () => set({ activeJumpscare: null }),
+
+  setTimerPaused: (timerPaused) => set({ timerPaused }),
+
+  tickSecond: () => {
+    const state = get();
+    if (state.phase !== 'PLAYING' || state.timerPaused) return;
+
+    const now = Date.now();
+    const activeEffects = state.activeEffects.filter((e) => e.expiresAt > now);
+    const shieldStillActive = activeEffects.some((e) => e.id === 'shield');
+
+    // Clean up expired lighting flashlight if needed
+    let nextTime = state.timeRemainingSeconds;
+    if (!state.settings.untimedMode) {
+      nextTime = Math.max(0, state.timeRemainingSeconds - 1);
+    }
+
+    // Gradual threat drift based on intensity
+    const driftChance =
+      state.settings.horrorIntensity === 'NIGHTMARE'
+        ? 0.35
+        : state.settings.horrorIntensity === 'NORMAL'
+        ? 0.2
+        : 0.1;
+    let nextThreat = state.threatLevel;
+    if (now > state.monsterDistractedUntil && Math.random() < driftChance) {
+      nextThreat = Math.min(100, nextThreat + 1);
+    }
+
+    soundEngine.setThreatTension(nextThreat);
+
+    if (nextTime <= 0 && !state.settings.untimedMode) {
+      set({
+        timeRemainingSeconds: 0,
+        endingType: 'ASSIMILATION',
+        phase: 'ENDING',
+      });
+      return;
+    }
+
+    set({
+      timeRemainingSeconds: nextTime,
+      threatLevel: nextThreat,
+      activeEffects,
+      shieldActive: shieldStillActive,
+    });
+  },
+
+  updateSettings: (partial) => {
+    set((state) => {
+      const next = { ...state.settings, ...partial };
+      soundEngine.updateSettings(next);
+      return { settings: next };
+    });
+  },
+
+  logScannedObject: (name) =>
+    set((state) => ({
+      scannedObjectsLog: [...state.scannedObjectsLog, name],
+    })),
+
+  logMaterializedDrawing: (name) =>
+    set((state) => ({
+      materializedDrawingsLog: [...state.materializedDrawingsLog, name],
+    })),
+
+  executeGameAction: (action) => {
+    const state = get();
+    const now = Date.now();
+
+    switch (action.type) {
+      case 'ADD_ITEM': {
+        if (!action.item) return { ok: false, message: 'No item provided.' };
+        set({ inventory: [...state.inventory, action.item] });
+        soundEngine.playScanComplete();
+        return { ok: true, message: `Added ${action.item.name} to inventory.` };
+      }
+
+      case 'REMOVE_ITEM': {
+        if (!action.target) return { ok: false, message: 'Missing item id.' };
+        set({ inventory: state.inventory.filter((i) => i.id !== action.target) });
+        return { ok: true, message: 'Item consumed.' };
+      }
+
+      case 'SPEND_INK': {
+        const cost = Math.max(0, action.value ?? 15);
+        if (state.inkEnergy < cost) {
+          return { ok: false, message: `Insufficient Ink Energy (${state.inkEnergy}/${cost}).` };
+        }
+        set({ inkEnergy: state.inkEnergy - cost });
+        return { ok: true, message: `Spent ${cost} Ink Energy.` };
+      }
+
+      case 'RESTORE_INK': {
+        const gain = Math.max(0, action.value ?? 15);
+        set({ inkEnergy: Math.min(100, state.inkEnergy + gain) });
+        return { ok: true, message: `Recovered +${gain} Ink Energy.` };
+      }
+
+      case 'REDUCE_THREAT': {
+        const delta = Math.max(0, action.value ?? 15);
+        const nextThreat = Math.max(0, state.threatLevel - delta);
+        set({ threatLevel: nextThreat });
+        soundEngine.setThreatTension(nextThreat);
+        return { ok: true, message: `Threat reduced to ${nextThreat}%.` };
+      }
+
+      case 'INCREASE_THREAT': {
+        const delta = Math.max(0, action.value ?? 12);
+        const nextThreat = Math.min(100, state.threatLevel + delta);
+        set({ threatLevel: nextThreat });
+        soundEngine.setThreatTension(nextThreat);
+        return { ok: true, message: `Threat spiked to ${nextThreat}%.` };
+      }
+
+      case 'RESTORE_STABILITY': {
+        const gain = Math.max(0, action.value ?? 15);
+        set({ stability: Math.min(100, state.stability + gain) });
+        return { ok: true, message: `Stability restored (+${gain}).` };
+      }
+
+      case 'REDUCE_STABILITY': {
+        const dmg = Math.max(0, action.value ?? 20);
+        if (state.shieldActive) {
+          set({
+            shieldActive: false,
+            activeEffects: state.activeEffects.filter((e) => e.id !== 'shield'),
+          });
+          state.showBanner('INK WARD ABSORBED HIT', 'Your drawn shield shattered, saving your stability!', 'info');
+          return { ok: true, message: 'Attack blocked by active Ink Shield.' };
+        }
+        const nextStab = Math.max(0, state.stability - dmg);
+        set({ stability: nextStab });
+        if (nextStab <= 0) {
+          set({ endingType: 'ASSIMILATION', phase: 'ENDING' });
+          return { ok: true, message: 'Stability depleted. Assimilation triggered.' };
+        }
+        return { ok: true, message: `Stability dropped to ${nextStab}%.` };
+      }
+
+      case 'ACTIVATE_SHIELD': {
+        const secs = action.value ?? 25;
+        set({
+          shieldActive: true,
+          activeEffects: [
+            ...state.activeEffects.filter((e) => e.id !== 'shield'),
+            {
+              id: 'shield',
+              name: 'Ink Ward',
+              description: 'Absorbs next monster attack',
+              expiresAt: now + secs * 1000,
+            },
+          ],
+        });
+        return { ok: true, message: `Protective ward active for ${secs}s.` };
+      }
+
+      case 'DISTRACT_MONSTER': {
+        const secs = action.value ?? 20;
+        const otherRooms: RoomId[] = ['containment_chamber', 'observation_corridor', 'imagination_core'].filter(
+          (r) => r !== state.currentRoom
+        ) as RoomId[];
+        const nextMonsterRoom = otherRooms[Math.floor(Math.random() * otherRooms.length)];
+        set({
+          monsterDistractedUntil: now + secs * 1000,
+          monsterLocation: nextMonsterRoom,
+          threatLevel: Math.max(0, state.threatLevel - 20),
+          activeEffects: [
+            ...state.activeEffects.filter((e) => e.id !== 'distract'),
+            {
+              id: 'distract',
+              name: 'Entity Distracted',
+              description: 'Creature lured away from your sector',
+              expiresAt: now + secs * 1000,
+            },
+          ],
+        });
+        soundEngine.playKnock();
+        return { ok: true, message: `Entity distracted for ${secs}s and lured away!` };
+      }
+
+      case 'CHANGE_LIGHTING': {
+        const nextLighting = action.lighting ?? 'FLASHLIGHT';
+        set({ lighting: nextLighting });
+        if (
+          state.currentRoom === 'observation_corridor' &&
+          (nextLighting === 'FLASHLIGHT' || nextLighting === 'NORMAL') &&
+          !state.completedPuzzles.includes('puzzle_dark_corridor')
+        ) {
+          get().executeGameAction({ type: 'COMPLETE_PUZZLE', target: 'puzzle_dark_corridor' });
+        }
+        return { ok: true, message: `Lighting shifted to ${nextLighting}.` };
+      }
+
+      case 'REVEAL_CLUE': {
+        const clueId = action.target || 'clue_generic';
+        if (!state.discoveredClues.includes(clueId)) {
+          set({ discoveredClues: [...state.discoveredClues, clueId] });
+        }
+        soundEngine.playScanComplete();
+        return { ok: true, message: `Clue recorded: ${clueId}.` };
+      }
+
+      case 'UNLOCK_DOOR': {
+        const room = (action.room || action.target) as RoomId | undefined;
+        if (room && !state.unlockedRooms.includes(room)) {
+          set({ unlockedRooms: [...state.unlockedRooms, room] });
+        }
+        soundEngine.playDoorCreak();
+        return { ok: true, message: `Bulkhead unlocked.` };
+      }
+
+      case 'COMPLETE_PUZZLE': {
+        const pid = action.target || '';
+        if (!pid) return { ok: false, message: 'Missing puzzle id.' };
+        const alreadyDone = state.completedPuzzles.includes(pid);
+        const nextCompleted = alreadyDone
+          ? state.completedPuzzles
+          : [...state.completedPuzzles, pid];
+
+        let nextUnlocked = [...state.unlockedRooms];
+        let nextObjective = state.currentObjective;
+        let inkBonus = alreadyDone ? 0 : 15;
+
+        if (pid === 'puzzle_vent_card') {
+          if (!nextUnlocked.includes('observation_corridor')) {
+            nextUnlocked.push('observation_corridor');
+          }
+          nextObjective = 'Access Card acquired! Proceed through the Containment Airlock to the Observation Corridor.';
+        } else if (pid === 'puzzle_dark_corridor') {
+          if (!nextUnlocked.includes('imagination_core')) {
+            nextUnlocked.push('imagination_core');
+          }
+          nextObjective = 'Corridor illuminated! Grab the Core Credential from Storage Lockers and enter the Imagination Core.';
+        } else if (pid === 'puzzle_final_containment') {
+          nextObjective = 'Containment Array primed! Seal the entity or escape.';
+        }
+
+        set({
+          completedPuzzles: nextCompleted,
+          unlockedRooms: nextUnlocked,
+          currentObjective: nextObjective,
+          inkEnergy: Math.min(100, state.inkEnergy + inkBonus),
+        });
+        soundEngine.playScanComplete();
+        return { ok: true, message: `Objective updated (+${inkBonus} Ink Energy recovered).` };
+      }
+
+      case 'CHANGE_ROOM': {
+        const dest = action.room;
+        if (!dest) return { ok: false, message: 'Missing destination room.' };
+        if (!state.unlockedRooms.includes(dest)) {
+          return { ok: false, message: 'That bulkhead is still sealed.' };
+        }
+        soundEngine.playDoorCreak();
+        const nextLighting: LightingState =
+          dest === 'observation_corridor' && !state.completedPuzzles.includes('puzzle_dark_corridor')
+            ? 'DARK'
+            : dest === 'imagination_core'
+            ? 'EMERGENCY_RED'
+            : 'NORMAL';
+
+        set({
+          currentRoom: dest,
+          lighting: nextLighting,
+          currentObjective: ROOMS[dest].defaultObjective,
+        });
+        return { ok: true, message: `Entered ${ROOMS[dest].name}.` };
+      }
+
+      case 'MOVE_MONSTER': {
+        const targetRoom = action.room || state.currentRoom;
+        set({ monsterLocation: targetRoom });
+        return { ok: true, message: `Entity moved to ${targetRoom}.` };
+      }
+
+      case 'TRIGGER_HORROR_EVENT': {
+        const evt = action.eventType || 'BACKGROUND_SIGHTING';
+        set({
+          horrorEventHistory: [...state.horrorEventHistory.slice(-15), evt],
+          lastHorrorEventAt: now,
+        });
+
+        switch (evt) {
+          case 'LIGHTS_OUT':
+            set({ lighting: 'DARK' });
+            soundEngine.playGlitch();
+            state.showBanner('POWER FLUCTUATION', 'Emergency lighting failed momentarily.', 'warning');
+            setTimeout(() => {
+              if (get().lighting === 'DARK' && get().currentRoom !== 'observation_corridor') {
+                set({ lighting: 'NORMAL' });
+              }
+            }, 6000);
+            break;
+          case 'CAMERA_CORRUPTION':
+            set({ cameraCorruptedUntil: now + 6000 });
+            soundEngine.playGlitch();
+            state.showBanner('FEED CORRUPTED', 'Signal interference detected on LAB-09 optics.', 'warning');
+            break;
+          case 'UNEXPLAINED_KNOCKING':
+            soundEngine.playKnock();
+            state.showBanner('AUDIO ANOMALY', 'Three slow knocks echo from inside the steel bulkhead.', 'warning');
+            break;
+          case 'DOOR_CREAK_OPEN':
+            soundEngine.playDoorCreak();
+            state.showBanner('BULKHEAD SHIFT', 'A latch clicks open somewhere behind you.', 'warning');
+            break;
+          case 'WALL_DRAWING':
+            set({ wallDrawingVisible: true });
+            soundEngine.playGlitch();
+            state.showBanner('INK BLEED', 'Your own drawing is bleeding through the laboratory wall.', 'danger');
+            break;
+          case 'SUDDEN_REVEAL':
+          case 'MONSTER_APPROACH':
+            set({ monsterLocation: state.currentRoom });
+            get().triggerJumpscare('CLOSEUP', `${state.monsterProfile?.name || 'THE ENTITY'} IS IN THE ROOM!`);
+            get().executeGameAction({ type: 'REDUCE_STABILITY', value: 18 });
+            break;
+          case 'FALSE_WARNING':
+            soundEngine.playBreachAlarm();
+            state.showBanner('SYSTEM OVERRIDE', 'CRITICAL: OXYGEN PURGE IN 5... [SIGNAL CANCELLED BY ECHO]', 'danger');
+            break;
+          default:
+            soundEngine.playGlitch();
+            state.showBanner('ANOMALY DETECTED', 'Something shifted at the edge of your vision.', 'warning');
+            break;
+        }
+        return { ok: true, message: `Horror event ${evt} executed.` };
+      }
+
+      case 'END_GAME': {
+        const ending = action.ending || 'ESCAPE';
+        set({
+          endingType: ending,
+          phase: 'ENDING',
+        });
+        return { ok: true, message: `Ending triggered: ${ending}.` };
+      }
+
+      default:
+        return { ok: false, message: 'Unsupported action.' };
+    }
+  },
+
+  startNewGame: (demoMode) => {
+    soundEngine.startAmbient();
+    set({
+      ...createInitialPlayState(demoMode),
+      demoMode,
+      phase: demoMode ? 'DRAW_MONSTER' : 'CALIBRATION',
+    });
+  },
+
+  resetToTitle: () => {
+    set({
+      ...createInitialPlayState(false),
+      demoMode: false,
+      phase: 'TITLE',
+    });
+  },
+}));
