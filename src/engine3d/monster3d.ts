@@ -324,32 +324,34 @@ export function createMonster3D(
   bodyPivot.add(mouthCavity);
 
   // =========================================================================
-  // 4. ABSURDLY LONG ROPE-LIKE FOAM ARMS + 5-FINGER PIERCED-PALM HANDS
+  // 4. ABSURDLY LONG SWOOPING ROPE ARMS (LOOP DOWN & RISE UP INTO RAISED CLAWED HANDS!)
   // =========================================================================
   const armPivots: THREE.Group[] = [];
-  const createRopeArm = (side: -1 | 1, yOffset = 0.24, zOffset = 0) => {
+  const createRopeArm = (side: -1 | 1, yOffset = 0.14, zOffset = 0) => {
     const armGroup = new THREE.Group();
-    armGroup.position.set(side * 0.5, yOffset, zOffset);
+    armGroup.position.set(side * 0.48, yOffset, zOffset);
 
+    // Iconic U-shaped noodle arms that drop low past the waist and sweep UP high above the shoulders
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(side * 0.38, -0.32, 0.12),
-      new THREE.Vector3(side * 0.44, -0.78, 0.22),
-      new THREE.Vector3(side * 0.32, -0.62, 0.42),
+      new THREE.Vector3(side * 0.28, -0.38, 0.08),
+      new THREE.Vector3(side * 0.58, -0.44, 0.14),
+      new THREE.Vector3(side * 0.78, 0.12, 0.16),
+      new THREE.Vector3(side * 0.88, 0.86, 0.18),
     ]);
-    const armTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.045, 7, false), foamMat);
+    const armTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.048, 8, false), foamMat);
     armGroup.add(armTube);
 
-    // Hooked 5-finger hand with pierced hole in the palm
+    // Large splayed 5-finger hooked horror hand with pierced hole in the palm
     const hand = new THREE.Group();
-    hand.position.set(side * 0.32, -0.62, 0.42);
-    const palmRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.032, 7, 14), foamMat);
+    hand.position.set(side * 0.88, 0.86, 0.18);
+    const palmRing = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.045, 8, 16), foamMat);
     hand.add(palmRing);
     for (let f = -2; f <= 2; f++) {
-      const finger = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.18, 5), foamMat);
-      finger.position.set(f * 0.042, 0.11, 0.02);
-      finger.rotation.z = -f * 0.18;
-      finger.rotation.x = 0.28;
+      const finger = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.28, 6), foamMat);
+      finger.position.set(f * 0.068, 0.2, 0.02);
+      finger.rotation.z = -f * 0.26;
+      finger.rotation.x = 0.22;
       hand.add(finger);
     }
     armGroup.add(hand);
@@ -499,20 +501,18 @@ export function createMonster3D(
   const sightRange = hasMut('NO_EYES') ? 2.5 : (6.5 + (detectionStat / 100) * 6.5);
   const hearingBoost = hasMut('NO_EYES') ? 1.75 : 1.15;
 
+  // Start slightly agape so the needle teeth & tongue are immediately recognizable even in idle!
   const applyJawOpen = (rawAmt: number) => {
-    const a = Math.max(0, Math.min(1, rawAmt));
+    const a = Math.max(0.18, Math.min(1, rawAmt));
     upperTorso.position.y = 0.52 + a * 0.34;
     upperTorso.rotation.x = -a * 0.25;
     lowerJaw.position.y = 0.52 - a * 0.36;
     lowerJaw.rotation.x = a * 0.35;
 
-    if (a < 0.02) {
-      mouthCavity.scale.set(0.01, 0.01, 0.01);
-    } else {
-      const wScale = hasMut('BIG_MOUTH') ? 1.55 : 1.28;
-      mouthCavity.scale.set(0.45 + a * wScale, 0.3 + a * 1.15, 0.65 + a * 0.65);
-    }
+    const wScale = hasMut('BIG_MOUTH') ? 1.55 : 1.28;
+    mouthCavity.scale.set(0.45 + a * wScale, 0.3 + a * 1.15, 0.65 + a * 0.65);
   };
+  applyJawOpen(0.22);
 
   const getRoomForZ = (z: number): RoomId => {
     if (z > -6) return 'containment_chamber';
