@@ -428,6 +428,40 @@ class HorrorSoundEngine {
     osc.stop(now + 0.45);
   }
 
+  private cachedFemaleVoice: SpeechSynthesisVoice | null = null;
+
+  private pickFemaleVoice(): SpeechSynthesisVoice | null {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices || voices.length === 0) return null;
+
+    const maleBlacklist = /david|mark|guy|george|daniel|male|ryan|andrew|brian|christopher|eric|roger|steffan|james|richard/i;
+    const enVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('en') && !maleBlacklist.test(v.name));
+
+    const priorityPatterns = [
+      /jenny|aria|ava|emma|sonia|libby/i,             // Natural Edge/Windows neural female voices
+      /google uk english female/i,                    // Smooth Chrome UK female
+      /samantha|victoria|karen|moira|tessa|fiona/i,   // Natural macOS/iOS female voices
+      /zira|hazel|susan|catherine|heera|linda/i,      // Windows female voices
+      /google us english/i,                           // Chrome default (female)
+      /female|woman/i,
+    ];
+
+    for (const pattern of priorityPatterns) {
+      const match = enVoices.find((v) => pattern.test(v.name));
+      if (match) {
+        this.cachedFemaleVoice = match;
+        return match;
+      }
+    }
+
+    if (enVoices.length > 0) {
+      this.cachedFemaleVoice = enVoices[0];
+      return enVoices[0];
+    }
+    return null;
+  }
+
   public speakEcho(text: string) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (this.settings.voiceVolume <= 0.01 || this.settings.masterVolume <= 0.01) return;
@@ -435,16 +469,15 @@ class HorrorSoundEngine {
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
-      utter.rate = 0.88;
-      utter.pitch = 0.72;
+      // Warm, natural, pleasant female speaking cadence (not deep/robotic)
+      utter.rate = 0.96;
+      utter.pitch = 1.08;
       utter.volume = Math.min(1, this.settings.voiceVolume * this.settings.masterVolume);
-      const voices = window.speechSynthesis.getVoices();
-      const preferred = voices.find(
-        (v) =>
-          v.lang.startsWith('en') &&
-          (v.name.includes('Google') || v.name.includes('Microsoft') || v.name.includes('David') || v.name.includes('Zira'))
-      );
-      if (preferred) utter.voice = preferred;
+
+      const voice = this.cachedFemaleVoice || this.pickFemaleVoice();
+      if (voice) {
+        utter.voice = voice;
+      }
       window.speechSynthesis.speak(utter);
     } catch {
       // Speech synthesis optional fallback
@@ -453,3 +486,11 @@ class HorrorSoundEngine {
 }
 
 export const soundEngine = new HorrorSoundEngine();
+
+// Preload browser speech voices as soon as they become available
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged = () => {
+    window.speechSynthesis.getVoices();
+  };
+}
