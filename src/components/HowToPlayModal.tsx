@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Pencil, Camera, Radio, Shield } from 'lucide-react';
+import { X, Pencil, Package, Radio, Shield } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 
 interface HowToPlayModalProps {
@@ -50,16 +50,16 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
 
           <div style={{ padding: 14, border: '1px solid rgba(56,189,248,0.3)', background: 'rgba(14,42,68,0.2)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#7dd3fc', fontWeight: 700, marginBottom: 4 }}>
-              <Camera size={15} /> 2. SCAN REAL-WORLD OBJECTS
+              <Package size={15} /> 2. FOLLOW THE LAB OBJECTIVES
             </div>
-            Stuck on a puzzle? Click <strong>SCAN OBJECT</strong> and hold up any ordinary household item—a ruler, flashlight, mirror, coin, or plushie. Gemini evaluates its physical properties and introduces it into the escape room with both a <strong>Benefit</strong> and a <strong>Risk</strong>.
+            Pick up the key at the vent and unlock the airlock. In the corridor, take fuel from the Supply Locker to the Backup Generator. Then solve the pattern at the Logic Terminal and enter the code at the exit.
           </div>
 
           <div style={{ padding: 14, border: '1px solid rgba(250,204,21,0.3)', background: 'rgba(66,42,10,0.2)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#fde047', fontWeight: 700, marginBottom: 4 }}>
               <Shield size={15} /> 3. THE FORBIDDEN SKETCHBOOK & INK ENERGY
             </div>
-            You begin with <strong>100 Ink Energy</strong>. Draw tools, shields, lights, or even a loyal <strong>Companion Creature</strong> on paper and materialize them. Manage your Ink carefully—overpowered shortcuts are rejected or rebalanced by LAB-09.
+            You begin with <strong>100 Ink Energy</strong>. Draw tools, shields, lights, or even a loyal <strong>Companion Creature</strong> on the sketchpad and materialize them. Manage your Ink carefully—overpowered shortcuts are rejected or rebalanced by LAB-09.
           </div>
 
           <div style={{ padding: 14, border: '1px solid rgba(74,222,128,0.3)', background: 'rgba(10,46,24,0.2)' }}>

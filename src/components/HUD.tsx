@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Camera,
+  Package,
   Pencil,
   Radio,
   Briefcase,
@@ -60,8 +60,6 @@ export const HUD: React.FC<HUDProps> = ({
   const latestSubtitle = useGameStore((s) => s.latestSubtitle);
   const activeBanner = useGameStore((s) => s.activeBanner);
   const settings = useGameStore((s) => s.settings);
-  const demoMode = useGameStore((s) => s.demoMode);
-  const completedPuzzles = useGameStore((s) => s.completedPuzzles);
   const resetToTitle = useGameStore((s) => s.resetToTitle);
 
   const [tabHeld, setTabHeld] = useState(false);
@@ -125,11 +123,6 @@ export const HUD: React.FC<HUDProps> = ({
           <div style={{ fontSize: 12, color: '#f4f4f5', marginTop: 4, lineHeight: 1.45, textShadow: '0 1px 6px #000' }}>
             {currentObjective}
           </div>
-          {demoMode && (
-            <div style={{ fontSize: 10, color: '#ef4444', marginTop: 4, letterSpacing: '0.12em' }}>
-              DEMO: {completedPuzzles.includes('puzzle_vent_card') ? 'ENTER AIRLOCK TO ESCAPE' : 'PRESS [1] TO SCAN AN OBJECT'}
-            </div>
-          )}
         </div>
 
         {/* TOP CENTER: Minimal Timer */}
@@ -276,7 +269,7 @@ export const HUD: React.FC<HUDProps> = ({
 
           {inventory.length === 0 ? (
             <div style={{ fontSize: 12, color: '#71717a', padding: '10px 0' }}>
-              Empty. Press <strong>[1]</strong> to scan an object or <strong>[2]</strong> to draw a tool.
+              Empty. Press <strong>[1]</strong> to sketch a supply or <strong>[2]</strong> to draw a tool.
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -344,7 +337,7 @@ export const HUD: React.FC<HUDProps> = ({
             }}
           >
             <button className="lab-btn" style={{ padding: '6px 11px', fontSize: 11 }} onClick={onOpenObjectScanner}>
-              <Camera size={13} /> [1] SCAN
+              <Package size={13} /> [1] SUPPLIES
             </button>
             <button className="lab-btn" style={{ padding: '6px 11px', fontSize: 11 }} onClick={onOpenSketchbook}>
               <Pencil size={13} /> [2] DRAW

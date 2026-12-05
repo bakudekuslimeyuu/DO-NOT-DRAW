@@ -13,7 +13,7 @@ import type {
   ActiveEffect,
   GameAction,
 } from '../../shared/types';
-import { ROOMS } from '../data/rooms';
+import { MISSIONS, ROOMS } from '../data/rooms';
 import { soundEngine } from '../audio/soundEngine';
 import type { ServerHealth } from '../utils/api';
 
@@ -246,26 +246,15 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         state.executeGameAction({ type: 'REDUCE_THREAT', value: 18 });
         break;
       case 'RETRIEVE_ITEM':
-        if (!state.completedPuzzles.includes('puzzle_vent_card')) {
-          state.executeGameAction({ type: 'COMPLETE_PUZZLE', target: 'puzzle_vent_card' });
-          resultMsg = `${comp.name} squeezes through the ventilation grille and drags back the Level-2 Access Card!`;
-        } else {
-          state.executeGameAction({ type: 'RESTORE_INK', value: 15 });
-          resultMsg = `${comp.name} scavenges spilled ink from the vents (+15 Ink Energy).`;
-        }
+        state.executeGameAction({ type: 'RESTORE_INK', value: 15 });
+        resultMsg = `${comp.name} scavenges spilled ink from the vents (+15 Ink Energy).`;
         break;
       case 'TEMP_SHIELD':
         state.executeGameAction({ type: 'ACTIVATE_SHIELD', value: 30 });
         resultMsg = `${comp.name} wraps around you as a living paper barrier! Next monster attack will be blocked.`;
         break;
       case 'CLUE_VISION':
-        if (state.currentRoom === 'observation_corridor' && !state.completedPuzzles.includes('puzzle_dark_corridor')) {
-          state.executeGameAction({ type: 'COMPLETE_PUZZLE', target: 'puzzle_dark_corridor' });
-          resultMsg = `${comp.name}’s glowing eyes illuminate the dark corridor safely!`;
-        } else {
-          state.executeGameAction({ type: 'REVEAL_CLUE', target: 'clue_echo_truth_1' });
-          resultMsg = `${comp.name} highlights hidden frequency markings etched into the wall: 09-4-7.`;
-        }
+        resultMsg = state.currentObjective;
         break;
     }
 
@@ -532,20 +521,17 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       case 'CHANGE_LIGHTING': {
         const nextLighting = action.lighting ?? 'FLASHLIGHT';
         set({ lighting: nextLighting });
-        if (
-          state.currentRoom === 'observation_corridor' &&
-          (nextLighting === 'FLASHLIGHT' || nextLighting === 'NORMAL') &&
-          !state.completedPuzzles.includes('puzzle_dark_corridor')
-        ) {
-          get().executeGameAction({ type: 'COMPLETE_PUZZLE', target: 'puzzle_dark_corridor' });
-        }
         return { ok: true, message: `Lighting shifted to ${nextLighting}.` };
       }
 
       case 'REVEAL_CLUE': {
         const clueId = action.target || 'clue_generic';
         if (!state.discoveredClues.includes(clueId)) {
-          set({ discoveredClues: [...state.discoveredClues, clueId] });
+          const objective = clueId === MISSIONS.key ? 'Take the key to the Containment Airlock.'
+            : clueId === MISSIONS.fuel ? 'Pour the fuel into the Backup Generator.'
+            : clueId === MISSIONS.code ? `Enter ${MISSIONS.exitCode} at the Exit Keypad.`
+            : state.currentObjective;
+          set({ discoveredClues: [...state.discoveredClues, clueId], currentObjective: objective });
         }
         soundEngine.playScanComplete();
         return { ok: true, message: `Clue recorded: ${clueId}.` };
@@ -554,7 +540,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       case 'UNLOCK_DOOR': {
         const room = (action.room || action.target) as RoomId | undefined;
         if (room && !state.unlockedRooms.includes(room)) {
-          set({ unlockedRooms: [...state.unlockedRooms, room] });
+          set({
+            unlockedRooms: [...state.unlockedRooms, room],
+            ...(room === 'imagination_core' && state.currentRoom === 'observation_corridor'
+              ? { currentObjective: 'Credential recovered. Enter the Imagination Core Bulkhead.' }
+              : {}),
+          });
         }
         soundEngine.playDoorCreak();
         return { ok: true, message: `Bulkhead unlocked.` };
@@ -563,6 +554,15 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       case 'COMPLETE_PUZZLE': {
         const pid = action.target || '';
         if (!pid) return { ok: false, message: 'Missing puzzle id.' };
+        if (pid === MISSIONS.airlock && !state.discoveredClues.includes(MISSIONS.key)) {
+          return { ok: false, message: 'Find the key in the Ventilation Shaft.' };
+        }
+        if (pid === MISSIONS.generator && !state.discoveredClues.includes(MISSIONS.fuel)) {
+          return { ok: false, message: 'Find fuel in the Supply Locker.' };
+        }
+        if (pid === MISSIONS.exit && (!state.discoveredClues.includes(MISSIONS.code) || action.value !== Number(MISSIONS.exitCode))) {
+          return { ok: false, message: 'Enter the correct code from the Logic Terminal.' };
+        }
         const alreadyDone = state.completedPuzzles.includes(pid);
         const nextCompleted = alreadyDone
           ? state.completedPuzzles
@@ -576,20 +576,19 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           if (!nextUnlocked.includes('observation_corridor')) {
             nextUnlocked.push('observation_corridor');
           }
-          nextObjective = 'Access Card acquired! Proceed through the Containment Airlock to the Observation Corridor.';
+          nextObjective = 'Airlock unlocked. Enter the Observation Corridor.';
         } else if (pid === 'puzzle_dark_corridor') {
-          if (!nextUnlocked.includes('imagination_core')) {
-            nextUnlocked.push('imagination_core');
-          }
-          nextObjective = 'Corridor illuminated! Grab the Core Credential from Storage Lockers and enter the Imagination Core.';
+          if (!nextUnlocked.includes('imagination_core')) nextUnlocked.push('imagination_core');
+          nextObjective = 'Power restored. Enter the Imagination Core Bulkhead.';
         } else if (pid === 'puzzle_final_containment') {
-          nextObjective = 'Containment Array primed! Seal the entity or escape.';
+          nextObjective = 'Exit unlocked.';
         }
 
         set({
           completedPuzzles: nextCompleted,
           unlockedRooms: nextUnlocked,
           currentObjective: nextObjective,
+          lighting: pid === MISSIONS.generator ? 'DIM' : state.lighting,
           inkEnergy: Math.min(100, state.inkEnergy + inkBonus),
         });
         soundEngine.playScanComplete();
@@ -613,7 +612,15 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         set({
           currentRoom: dest,
           lighting: nextLighting,
-          currentObjective: ROOMS[dest].defaultObjective,
+          currentObjective: dest === 'containment_chamber' && state.discoveredClues.includes(MISSIONS.key)
+            ? 'Use the Containment Airlock to enter the corridor.'
+            : dest === 'observation_corridor' && state.completedPuzzles.includes(MISSIONS.generator)
+              ? 'Power restored. Enter the Imagination Core Bulkhead.'
+              : dest === 'observation_corridor' && state.discoveredClues.includes(MISSIONS.fuel)
+                ? 'Pour the fuel into the Backup Generator.'
+                : dest === 'imagination_core' && state.discoveredClues.includes(MISSIONS.code)
+                  ? `Enter ${MISSIONS.exitCode} at the Exit Keypad.`
+                  : ROOMS[dest].defaultObjective,
         });
         return { ok: true, message: `Entered ${ROOMS[dest].name}.` };
       }
@@ -697,7 +704,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set({
       ...createInitialPlayState(demoMode),
       demoMode,
-      phase: demoMode ? 'DRAW_MONSTER' : 'CALIBRATION',
+      phase: demoMode ? 'DRAW_MONSTER' : 'OPENING',
     });
   },
 

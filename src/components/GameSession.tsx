@@ -16,7 +16,7 @@ import {
 import { isolateDrawingFromPaper } from '../utils/imageProcessing';
 import { Room3DViewport } from './Room3DViewport';
 import { HUD } from './HUD';
-import { CameraScanner } from './CameraScanner';
+import { SketchPad } from './SketchPad';
 import { EchoTerminal } from './EchoTerminal';
 import { PuzzleInteractionModal } from './PuzzleInteractionModal';
 import { SettingsModal } from './SettingsModal';
@@ -32,7 +32,6 @@ export const GameSession: React.FC = () => {
   const completedPuzzles = useGameStore((s) => s.completedPuzzles);
   const horrorEventHistory = useGameStore((s) => s.horrorEventHistory);
   const settings = useGameStore((s) => s.settings);
-  const demoMode = useGameStore((s) => s.demoMode);
   const serverHealth = useGameStore((s) => s.serverHealth);
   const offlineFallbackEnabled = useGameStore((s) => s.offlineFallbackEnabled);
   const setOfflineFallbackEnabled = useGameStore((s) => s.setOfflineFallbackEnabled);
@@ -200,16 +199,7 @@ export const GameSession: React.FC = () => {
     executeGameAction({ type: 'ADD_ITEM', item });
     addDialogue('ECHO', `You brought a ${data.objectName} across the glass? How optimistic.`, 'sarcastic');
 
-    // In Demo Mode, immediately apply object to the vent card puzzle if applicable and reveal monster!
-    if (demoMode && !completedPuzzles.includes('puzzle_vent_card')) {
-      executeGameAction({ type: 'COMPLETE_PUZZLE', target: 'puzzle_vent_card' });
-      showBanner('DEMO OBJECT APPLIED', `${data.objectName} retrieved the Access Card!`, 'info');
-      setTimeout(() => {
-        useGameStore.getState().triggerJumpscare('CLOSEUP', `${monsterProfile?.name || 'YOUR CREATION'} FOUND YOU!`);
-      }, 1500);
-    }
-
-    setPendingObject(null);
+      setPendingObject(null);
   };
 
   // Handle Forbidden Sketchbook Tool submission
@@ -325,21 +315,9 @@ export const GameSession: React.FC = () => {
         executeGameAction({ type: 'REVEAL_CLUE', target: 'clue_echo_truth_1' });
         showBanner(item.name, 'Hidden etching revealed: ECHO Core Shutdown Frequency is 09-4-7.', 'info');
         break;
-      case 'COMPLETE_PUZZLE': {
-        const targetPuzzle =
-          currentRoom === 'containment_chamber'
-            ? 'puzzle_vent_card'
-            : currentRoom === 'observation_corridor'
-            ? 'puzzle_dark_corridor'
-            : 'puzzle_final_containment';
-        executeGameAction({ type: 'COMPLETE_PUZZLE', target: targetPuzzle });
-        executeGameAction({ type: 'INCREASE_THREAT', value: 10 });
-        showBanner(item.name, `Solved sector obstacle using ${item.name}!`, 'info');
-        if (targetPuzzle === 'puzzle_final_containment') {
-          executeGameAction({ type: 'END_GAME', ending: 'CONTAINMENT' });
-        }
-        break;
-      }
+      case 'COMPLETE_PUZZLE':
+        showBanner(item.name, 'Follow the mission objective to open the next door.', 'info');
+        return;
       default:
         executeGameAction({ type: 'REDUCE_THREAT', value: 12 });
         showBanner(item.name, item.benefit, 'info');
@@ -406,8 +384,6 @@ export const GameSession: React.FC = () => {
         <PuzzleInteractionModal
           hotspot={selectedHotspot}
           onClose={() => setSelectedHotspot(null)}
-          onOpenObjectScanner={() => setScannerMode('OBJECT')}
-          onOpenSketchbook={() => setScannerMode('SKETCH_TOOL')}
         />
       )}
 
@@ -445,11 +421,11 @@ export const GameSession: React.FC = () => {
           )}
 
           {scannerMode === 'OBJECT' && (
-            <CameraScanner
-              title="SCAN REAL-WORLD OBJECT"
-              subtitle="Hold up any household item (ruler, flashlight, mirror, plushie, coin, pen). Gemini evaluates its properties with a Benefit and a Risk."
+            <SketchPad
+              title="SKETCH A SUPPLY"
+              subtitle="Sketch a simple supply, like a flashlight or a hook. Add a note about what you want it to do."
               loadingText="RECONSTRUCTING OBJECT..."
-              submitLabel="SCAN INTO LAB-09"
+              submitLabel="MAKE SUPPLY"
               showIntentionInput={true}
               intentionPlaceholder="e.g. Reach the access card through the vent / illuminate the dark corridor..."
               onCancel={() => setScannerMode('NONE')}
@@ -458,9 +434,9 @@ export const GameSession: React.FC = () => {
           )}
 
           {scannerMode === 'SKETCH_TOOL' && (
-            <CameraScanner
+            <SketchPad
               title={`THE FORBIDDEN SKETCHBOOK (${inkEnergy} INK)`}
-              subtitle="Draw a tool, light source, hook, or shield on paper. Gemini assigns an Ink Energy cost and balances overpowered shortcuts."
+              subtitle="Draw a tool, light source, hook, or shield on the sketchpad. Gemini assigns an Ink Energy cost and balances overpowered shortcuts."
               loadingText="MATERIALISING INK..."
               submitLabel="MATERIALISE DRAWING"
               showIntentionInput={true}
@@ -472,7 +448,7 @@ export const GameSession: React.FC = () => {
           )}
 
           {scannerMode === 'SKETCH_COMPANION' && (
-            <CameraScanner
+            <SketchPad
               title={`SUMMON INK COMPANION (${inkEnergy} INK)`}
               subtitle="Draw a helpful creature (wings to scout, big ears to sense threats, small paws to retrieve items). Costs 40-50 Ink Energy."
               loadingText="BINDING COMPANION..."

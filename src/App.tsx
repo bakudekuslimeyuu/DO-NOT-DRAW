@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { useGameStore } from './store/gameStore';
 import { fetchServerHealth } from './utils/api';
 import { TitleScreen } from './components/TitleScreen';
-import { CalibrationScreen } from './components/CalibrationScreen';
 import { OpeningCinematic } from './components/OpeningCinematic';
 import { MonsterDrawPhase } from './components/MonsterDrawPhase';
 import { MonsterReveal } from './components/MonsterReveal';
@@ -22,8 +21,7 @@ export const App: React.FC = () => {
   return (
     <div className={settings.reducedMotion ? 'reduced-motion' : undefined}>
       {phase === 'TITLE' && <TitleScreen />}
-      {phase === 'CALIBRATION' && <CalibrationScreen />}
-      {phase === 'OPENING' && <OpeningCinematic />}
+      {(phase === 'OPENING' || phase === 'CALIBRATION') && <OpeningCinematic />}
       {phase === 'DRAW_MONSTER' && <MonsterDrawPhase />}
       {phase === 'MONSTER_REVEAL' && <MonsterReveal />}
       {phase === 'PLAYING' && <GameSession />}

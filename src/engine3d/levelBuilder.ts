@@ -22,7 +22,7 @@ export const RAIL_VIEWPOINTS: RailViewpoint[] = [
   { id: 'vp_chamber_spawn', label: 'Chamber Center', room: 'containment_chamber', pos: [0, 1.65, 3.6], yaw: 0, pitch: 0 },
   { id: 'vp_chamber_vent', label: 'Vent Grille', room: 'containment_chamber', pos: [3.2, 1.5, 2.2], yaw: -Math.PI / 2, pitch: -0.15 },
   { id: 'vp_chamber_airlock', label: 'Airlock Door', room: 'containment_chamber', pos: [0, 1.65, -2.5], yaw: 0, pitch: 0 },
-  { id: 'vp_corridor_breaker', label: 'Corridor Breaker', room: 'observation_corridor', pos: [-0.4, 1.65, -11.5], yaw: Math.PI / 2, pitch: 0 },
+  { id: 'vp_corridor_breaker', label: 'Backup Generator', room: 'observation_corridor', pos: [-0.4, 1.65, -11.5], yaw: Math.PI / 2, pitch: 0 },
   { id: 'vp_corridor_lockers', label: 'Storage Lockers', room: 'observation_corridor', pos: [0, 1.65, -15.5], yaw: -Math.PI / 2, pitch: 0 },
   { id: 'vp_core_center', label: 'Imagination Core', room: 'imagination_core', pos: [0, 1.7, -28.5], yaw: 0, pitch: 0 },
 ];
@@ -346,14 +346,19 @@ export function buildLab09Level(
     slat.position.y = i * 0.2;
     ventGroup.add(slat);
   }
-  const accessCardMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.05, 0.22, 0.34),
-    new THREE.MeshStandardMaterial({ color: 0xf4f4f5, emissive: 0xd4d4d8, emissiveIntensity: 0.65 })
-  );
-  accessCardMesh.position.set(-0.08, -0.25, 0.15);
-  const cardGlow = new THREE.PointLight(0xf4f4f5, 3.5, 3.2, 1.6);
-  cardGlow.position.set(-0.45, -0.2, 0.15);
-  ventGroup.add(accessCardMesh, cardGlow);
+  const key = new THREE.Group();
+  const brass = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.6 });
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.023, 8, 16), brass);
+  bow.rotation.y = Math.PI / 2;
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.23), brass);
+  shaft.position.z = 0.17;
+  const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.04), brass);
+  tooth.position.set(0, -0.035, 0.26);
+  key.add(bow, shaft, tooth);
+  key.position.set(-0.18, -0.25, 0.05);
+  const keyGlow = new THREE.PointLight(0xfbbf24, 3.5, 3.2, 1.6);
+  keyGlow.position.set(-0.45, -0.2, 0.15);
+  ventGroup.add(key, keyGlow);
   ventGroup.position.set(5.76, 1.15, 3.2);
   scene.add(ventGroup);
   registerHotspot(ventGroup, 'containment_chamber', 'vent_grille');
@@ -617,9 +622,8 @@ export function buildLab09Level(
       coreDoorLeft.position.x = -0.76 - coreOpenAmt * 1.45;
       coreDoorRight.position.x = 0.76 + coreOpenAmt * 1.45;
 
-      // Vent access card visibility
-      accessCardMesh.visible = !opts.ventSolved;
-      cardGlow.visible = !opts.ventSolved;
+      key.visible = !opts.ventSolved;
+      keyGlow.visible = !opts.ventSolved;
 
       // Wall drawing horror decal
       wallDecalMat.opacity = opts.wallDrawingVisible ? 0.55 : 0;

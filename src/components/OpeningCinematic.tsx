@@ -14,7 +14,7 @@ const ECHO_LINES = [
   "Good. You're awake.",
   'Please remain calm. There has been a minor containment incident.',
   'Before I can release you, I need to understand how your imagination works.',
-  'Take a piece of paper. Draw a creature. Anything you can imagine.',
+  'Use the sketchpad to draw a creature. Anything you can imagine.',
   "Don't worry. It's only a drawing.",
 ];
 
@@ -54,7 +54,7 @@ export const OpeningCinematic: React.FC = () => {
 
   const proceedToDraw = () => {
     soundEngine.playClick();
-    addDialogue('ECHO', "Take a piece of paper. Draw a creature. Don't worry. It's only a drawing.");
+    addDialogue('ECHO', "Use the sketchpad to draw a creature. Don't worry. It's only a drawing.");
     setPhase('DRAW_MONSTER');
   };
 

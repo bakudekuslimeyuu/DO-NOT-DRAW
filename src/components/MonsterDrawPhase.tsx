@@ -1,6 +1,6 @@
 import React from 'react';
 import { useGameStore } from '../store/gameStore';
-import { CameraScanner } from './CameraScanner';
+import { SketchPad } from './SketchPad';
 import { apiAnalyzeMonster } from '../utils/api';
 import { isolateDrawingFromPaper } from '../utils/imageProcessing';
 import { soundEngine } from '../audio/soundEngine';
@@ -56,13 +56,13 @@ export const MonsterDrawPhase: React.FC = () => {
             letterSpacing: '0.16em',
           }}
         >
-          BUILDATHON DEMO MODE // STEP 1 OF 3 — DRAW A CREATURE & HOLD IT TO THE CAMERA
+          BUILDATHON DEMO MODE // STEP 1 OF 3 — SKETCH A CREATURE
         </div>
       )}
 
-      <CameraScanner
+      <SketchPad
         title="IDENTITY VERIFICATION — DRAW A CREATURE"
-        subtitle="ECHO: “Draw any creature on white paper and hold it clearly in front of the camera. Don't worry—it's only a drawing.”"
+        subtitle="ECHO: “Sketch any creature here, or choose the sample to begin. Don't worry—it's only a drawing.”"
         loadingText="ANALYSING SUBJECT..."
         submitLabel="SUBMIT DRAWING TO ECHO"
         showSampleSketchButton={true}

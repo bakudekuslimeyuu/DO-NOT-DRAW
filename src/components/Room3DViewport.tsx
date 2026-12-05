@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import type { RoomHotspot } from '../data/rooms';
+import { MISSIONS, type RoomHotspot } from '../data/rooms';
 import type { RoomId } from '../../shared/types';
 import { useGameStore } from '../store/gameStore';
 import { soundEngine } from '../audio/soundEngine';
@@ -540,7 +540,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
         airlockUnlocked,
         coreUnlocked,
         corridorLit,
-        ventSolved: state.completedPuzzles.includes('puzzle_vent_card'),
+        ventSolved: state.discoveredClues.includes(MISSIONS.key),
         lightsOut: scare.fadeBlack > 0.5 || (state.lighting === 'DARK' && physicalRoom !== 'observation_corridor'),
         wallDrawingVisible: state.wallDrawingVisible,
         echoStatusLine: state.latestSubtitle || 'Entity is already inside.',

@@ -1,5 +1,15 @@
 import type { RoomId } from '../../shared/types';
 
+export const MISSIONS = {
+  key: 'mission_airlock_key',
+  fuel: 'mission_generator_fuel',
+  code: 'mission_exit_code',
+  airlock: 'puzzle_vent_card',
+  generator: 'puzzle_dark_corridor',
+  exit: 'puzzle_final_containment',
+  exitCode: '468',
+} as const;
+
 export interface RoomHotspot {
   id: string;
   label: string;
@@ -29,17 +39,17 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
     name: 'THE CONTAINMENT CHAMBER',
     sectorCode: 'LAB-09 // SEC-A',
     subtitle: 'Reinforced glass cracked from the inside. Emergency lights flicker.',
-    defaultObjective: 'Retrieve the trapped Access Card and unlock the Containment Airlock.',
+    defaultObjective: 'Find the key in the Ventilation Shaft, then unlock the Containment Airlock.',
     hotspots: [
       {
         id: 'vent_grille',
-        label: 'Ventilation Shaft (Access Card)',
+        label: 'Ventilation Shaft',
         x: 68,
         y: 62,
         width: 18,
         height: 16,
         description:
-          'A heavy steel ventilation grille. Glinting just out of finger-reach inside is a Level-2 Access Card.',
+          'A brass airlock key rests inside the open grille.',
         puzzleId: 'puzzle_vent_card',
         accent: 'blue',
       },
@@ -51,7 +61,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
         width: 15,
         height: 22,
         description:
-          'Exposed copper conduits spark weakly. A stiff insulated wire protrudes—and an ink-stained override note is taped inside.',
+          'The panel is dead. The airlock uses a brass key.',
         clueId: 'clue_panel_code',
         accent: 'amber',
       },
@@ -63,7 +73,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
         width: 16,
         height: 14,
         description:
-          'Water-stained staff warning: "DON’T DRAW NEAR IT. Test #01 was just a kitchen sponge doodled on scrap paper. ECHO materialised it—The Soaker absorbs water, sound, and every sketch we feed it. HEAT / DEHYDRATION or SALT shrivels it. Frequency 09-4-7 severs ECHO."',
+          'A staff note reads: "Spare airlock key in the vent. If the power goes out, check the supply locker for fuel."',
         clueId: 'clue_echo_truth_1',
         accent: 'green',
       },
@@ -85,7 +95,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
         y: 20,
         width: 20,
         height: 30,
-        description: 'Heavy circular bulkhead door leading to the Observation Corridor. Requires Level-2 Access Card.',
+        description: 'Heavy circular bulkhead door leading to the Observation Corridor. Open it with the brass key from the vent.',
         targetRoom: 'observation_corridor',
         accent: 'red',
       },
@@ -97,7 +107,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
     name: 'THE OBSERVATION CORRIDOR',
     sectorCode: 'LAB-09 // SEC-B',
     subtitle: 'Long steel hallway drowned in pitch shadow. Something scrapes behind the lockers.',
-    defaultObjective: 'Illuminate the dark corridor and recover the Core Security Credential.',
+    defaultObjective: 'Find fuel in the Supply Locker, then start the Backup Generator.',
     hotspots: [
       {
         id: 'corridor_darkness',
@@ -107,31 +117,31 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
         width: 26,
         height: 44,
         description:
-          'The overhead tubes are dead. Stepping into the blackness without light or restoring the breaker risks walking straight into your creation.',
+          'The lights are out. Look for the Supply Locker and Backup Generator.',
         puzzleId: 'puzzle_dark_corridor',
         accent: 'red',
       },
       {
         id: 'breaker_box',
-        label: 'Corridor Auxiliary Breaker',
+        label: 'Backup Generator',
         x: 11,
         y: 44,
         width: 15,
         height: 22,
         description:
-          'An emergency lighting breaker panel. Flipping it restores dim cold-blue illumination, though the relay hum draws attention.',
+          'The generator has an empty tank. A fuel can is in the Supply Locker.',
         puzzleId: 'puzzle_dark_corridor',
         accent: 'amber',
       },
       {
         id: 'storage_lockers',
-        label: 'Staff Storage Lockers',
+        label: 'Supply Locker',
         x: 72,
         y: 34,
         width: 18,
         height: 36,
         description:
-          'Dented metal lockers. Inside locker #09 lies a Core Security Credential and a canister of Liquid Ink (+25 Ink Energy).',
+          'A full fuel can sits on the bottom shelf.',
         clueId: 'clue_core_credential',
         accent: 'blue',
       },
@@ -165,7 +175,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
         y: 12,
         width: 20,
         height: 12,
-        description: 'Blast door leading into the Imagination Core. Requires Corridor cleared & Core Credential.',
+        description: 'Blast door leading into the Imagination Core. The Backup Generator powers the lock.',
         targetRoom: 'imagination_core',
         accent: 'green',
       },
@@ -177,7 +187,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
     name: 'THE IMAGINATION CORE',
     sectorCode: 'LAB-09 // SEC-OMEGA',
     subtitle: 'A pulsing neural containment reactor surrounded by glass ink conduits.',
-    defaultObjective: 'Contain the creature, trigger Emergency Escape, or sever ECHO’s Core.',
+    defaultObjective: 'Solve the number pattern at the Logic Terminal, then enter the code at the exit.',
     hotspots: [
       {
         id: 'containment_clamps',
@@ -187,31 +197,31 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
         width: 32,
         height: 36,
         description:
-          'The central thermal dehydration array. Engage maximum heat purge (or use a scanned heat/salt source) to shrivel and seal THE SOAKER permanently (Ending A: Containment).',
+          'The old reactor hums behind thick glass.',
         puzzleId: 'puzzle_final_containment',
         accent: 'blue',
       },
       {
         id: 'echo_core_terminal',
-        label: 'ECHO Mainframe & Killswitch',
+        label: 'Logic Terminal',
         x: 10,
         y: 38,
         width: 20,
         height: 28,
         description:
-          'ECHO’s primary neural console. If you uncovered Dr. Vance’s frequency clues (09-4-7), you can sever the Imagination Core permanently (Ending D: The Truth).',
+          'Which number comes next? 135, 246, 357, ___',
         clueId: 'clue_echo_core',
         accent: 'green',
       },
       {
         id: 'final_exit_airlock',
-        label: 'Emergency Surface Exit',
+        label: 'Exit Keypad',
         x: 72,
         y: 34,
         width: 20,
         height: 36,
         description:
-          'The final surface hatch. You can force an immediate escape once the corridor credential is loaded—though your creature will remain loose in LAB-09 (Ending B: Escape).',
+          'Enter the three-digit code from the Logic Terminal to escape.',
         accent: 'red',
       },
       {

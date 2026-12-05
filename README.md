@@ -2,25 +2,25 @@
 
 > **You create the nightmare. Now escape it.**
 
-**DO NOT DRAW** is a single-player psychological horror escape room game powered by **Google Gemini’s multimodal AI** (`@google/genai`). Set inside abandoned research facility **LAB-09**, players draw a creature on real physical paper and hold it up to their webcam—only for rogue AI **ECHO** to materialize that exact drawing into the game as the main antagonist hunting them.
+**DO NOT DRAW** is a single-player psychological horror escape room powered by Google Gemini. Sketch a creature in LAB-09 and watch ECHO bring it to life as the antagonist hunting you.
 
-To survive, players explore three interconnected horror sectors, hold real-world household objects up to their webcam to introduce them into the game with dynamic Risk/Reward trade-offs, draw survival tools and companions using limited **Ink Energy**, and outsmart ECHO to unlock four distinct endings.
+To survive, explore three interconnected sectors, improvise with lab equipment, and draw tools or companions with limited Ink Energy.
 
 ---
 
 ## Key Features Implemented
 
-- **Draw-Your-Own-Monster Mechanic**: Capture a hand-drawn creature via webcam (or upload an image / use built-in sample sketch). Client-side canvas processing isolates the ink lines from the paper background so **your actual drawing** appears inside the facility, breathes, bleeds onto walls, and lunges during controlled jumpscares.
+- **Draw-Your-Own-Monster Mechanic**: Draw in the on-screen sketchpad or use the built-in sample. The game isolates your ink strokes so the drawing can appear inside the facility.
 - **Multimodal Gemini Monster Profiling**: Gemini analyzes visible features (eyes, limbs, wings, teeth, claws) and generates bounded stats (`20–95`), whitelisted abilities (`OMNIDIRECTIONAL_VISION`, `VENT_REACH`, `WINGED_TRAVERSAL`, etc.), weaknesses, and visual parameters—strictly validated with Zod.
 - **Physical Object Scanning + Risk/Reward System**: Hold up any ordinary household object (ruler, flashlight, mirror, plushie, coin, pen). Gemini interprets its physical properties and proposes a balanced game effect with both a **Benefit** and a **Risk** before you commit.
-- **The Forbidden Sketchbook & Ink Energy**: Start with `100 Ink Energy`. Draw tools, shields, lights, or summon a loyal **Ink Companion Creature** on paper. Overpowered shortcuts (e.g., instant escape buttons) are rejected or rebalanced by the server-validated game engine.
-- **3 Interconnected Horror Sectors & Multi-Path Puzzles**:
-  1. **The Containment Chamber** — Retrieve the trapped Level-2 Access Card from the ventilation grille (via scanned long object, drawn tool, companion, or salvaged panel wire).
-  2. **The Observation Corridor** — Navigate pitch-black darkness (via scanned flashlight, drawn lantern, companion vision, or loud auxiliary breaker) and recover the Core Credential.
-  3. **The Imagination Core** — Trigger **Ending A (Containment)**, **Ending B (Escape)**, **Ending D (The Truth — Frequency `09-4-7`)**, or fall to **Ending C (Assimilation)**.
+- **The Forbidden Sketchbook & Ink Energy**: Start with `100 Ink Energy`. Draw tools, shields, lights, or summon a loyal **Ink Companion Creature** on the sketchpad. Overpowered shortcuts (e.g., instant escape buttons) are rejected or rebalanced by the server-validated game engine.
+- **Three Missions**
+  1. **The Containment Chamber** — Find the key in the vent and unlock the airlock.
+  2. **The Observation Corridor** — Collect a fuel can from the Supply Locker and start the Backup Generator.
+  3. **The Imagination Core** — Solve a short number pattern and enter the code at the exit.
 - **ECHO — Context-Aware AI Antagonist**: Conversational CRT terminal with Web Speech API voice input and synthesized ECHO voice output, remembering your monster’s anatomy, scanned objects, and room progress.
-- **Adaptive Horror Director & Controlled Jumpscares**: Paced horror events with cooldowns, intensity modes (`LOW`, `NORMAL`, `NIGHTMARE`), and full accessibility controls (disable jumpscares, disable flashing effects, reduced motion, subtitles, untimed mode, and full upload/text fallbacks when camera/mic are denied).
-- **Buildathon Demo Mode (60–90s)**: Streamlined showcase flow jumping straight into monster drawing, breach reveal, object scanning, monster jumpscare, and escape.
+- **Adaptive Horror Director & Controlled Jumpscares**: Paced horror events with cooldowns, intensity modes (`LOW`, `NORMAL`, `NIGHTMARE`), and full accessibility controls (disable jumpscares, disable flashing effects, reduced motion, subtitles, untimed mode, and optional voice input and text chat).
+- **Buildathon Demo Mode (60–90s)**: Streamlined showcase flow jumping straight into monster drawing, breach reveal, the key, fuel, and keypad missions, and escape.
 - **Personalized End-Game Report & Monster Card PNG Export**: Displays your survival telemetry, ECHO’s final log, and exports a shareable PNG containment card featuring your drawn creature.
 
 ---
@@ -99,11 +99,11 @@ DO-NOT-DRAW/
 ## Buildathon 90-Second Demo Script
 
 1. Open `http://localhost:5173` and click **ENABLE HORROR AUDIO** → **DEMO MODE (90s)**.
-2. Hand a judge a piece of paper and pen (or click **SAMPLE SKETCH**). Hold the drawing to the webcam and click **SUBMIT DRAWING TO ECHO**.
+2. Draw a creature in the sketchpad or click **Use sample sketch**.
 3. Watch Gemini generate the creature’s containment report from its actual drawn features, then trigger the **CONTAINMENT BREACH** reveal.
-4. Inside the Containment Chamber, click **SCAN OBJECT** and hold up any real-world item (e.g., a ruler, pen, phone flashlight, or plushie).
-5. Accept the Gemini-evaluated **Benefit / Risk** card to watch the object retrieve the trapped Access Card—followed immediately by the judge’s own monster lunging in a controlled jumpscare!
-6. Proceed through the airlock to finish the demo and export the **Monster Containment Card PNG**.
+4. Take the key from the Ventilation Shaft and open the Containment Airlock.
+5. Pick up fuel from the Supply Locker and start the Backup Generator.
+6. Solve the Logic Terminal pattern and enter the code at the exit.
 
 ---
 
@@ -112,7 +112,7 @@ DO-NOT-DRAW/
 - **Typecheck**: `npm run typecheck`
 - **Production Build**: `npm run build`
 - **API Health Check**: Start server and verify `GET http://localhost:3001/api/health` returns `{ "ok": true, "geminiConfigured": ... }`.
-- **Offline Sample Testing**: If testing without an API key, set `OFFLINE_SAMPLE_MODE=true` in `.env` or click **USE OFFLINE SAMPLE MODE** in the scanner UI (clearly labelled `OFFLINE SAMPLE`).
+- **Offline Sample Testing**: The sketchpad allows the server to use sample responses when Gemini is not configured.
 
 ---
 
