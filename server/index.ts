@@ -38,8 +38,8 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`[LAB-09 SERVER] Listening on http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`[LAB-09 SERVER] Listening on http://0.0.0.0:${PORT}`);
   console.log(
     `[LAB-09 SERVER] Gemini status: ${
       isGeminiConfigured()
