@@ -95,6 +95,8 @@ const NormalizedBoxSchema = z.object({
   h: z.number().transform((n) => Math.max(0.05, Math.min(0.9, n))),
 });
 
+export const MAX_MONSTER_EYE_MARKERS = 8;
+
 export const MonsterAnatomySchema = z.object({
   eyes: z
     .array(
@@ -104,7 +106,7 @@ export const MonsterAnatomySchema = z.object({
         r: z.number().transform((n) => Math.max(0.015, Math.min(0.12, n))),
       })
     )
-    .max(8)
+    .transform((eyes) => eyes.slice(0, MAX_MONSTER_EYE_MARKERS))
     .default([]),
   mouth: NormalizedBoxSchema.nullable().default(null),
   headBox: NormalizedBoxSchema.default({ x: 0.5, y: 0.36, w: 0.35, h: 0.32 }),

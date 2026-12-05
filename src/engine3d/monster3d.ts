@@ -130,14 +130,15 @@ export interface Monster3DController {
 export function createMonster3D(
   spriteUrl: string,
   profile: MonsterProfile | null,
-  particleCount: number
+  particleCount: number,
+  defaultMonster = false
 ): Monster3DController {
   const group = new THREE.Group();
   const rigRoot = new THREE.Group();
   group.add(rigRoot);
 
   const disposables: Array<{ dispose: () => void }> = [];
-  const mutations = profile?.mutations ?? [];
+  const mutations = defaultMonster ? [] : profile?.mutations ?? [];
   const hasMut = (id: string) => mutations.some((m) => m.id === id);
   const mutCount = (id: string) => mutations.find((m) => m.id === id)?.count ?? 0;
 
@@ -146,6 +147,7 @@ export function createMonster3D(
   disposables.push(spongeTex.map, spongeTex.bumpMap);
 
   const foamMat = new THREE.MeshStandardMaterial({
+    color: defaultMonster ? 0xe7ce35 : 0xffffff,
     map: spongeTex.map,
     bumpMap: spongeTex.bumpMap,
     bumpScale: 0.08,
@@ -166,7 +168,7 @@ export function createMonster3D(
   const bootMat = new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.4 });
   const redEyeMat = new THREE.MeshBasicMaterial({ color: 0xff1414 });
   const scleraMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.2 });
-  const tongueMat = new THREE.MeshStandardMaterial({ color: 0x6f7570, roughness: 0.22 });
+  const tongueMat = new THREE.MeshStandardMaterial({ color: defaultMonster ? 0x929845 : 0x6f7570, roughness: 0.22 });
   const toothMat = new THREE.MeshStandardMaterial({ color: 0xe4e4e7, roughness: 0.3 });
 
   [foamMat, scourPadMat, crustShellMat, boneMat, bootMat, redEyeMat, scleraMat, tongueMat, toothMat].forEach((m) =>
@@ -193,6 +195,7 @@ export function createMonster3D(
   const scourScalp = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, 0.48), scourPadMat);
   scourScalp.position.y = 0.66;
   upperTorso.add(scourScalp);
+  scourScalp.visible = !defaultMonster;
   bodyPivot.add(upperTorso);
 
   // Lower Sponge Jaw Half (splits downward when horizontal tear opens!)
@@ -205,7 +208,7 @@ export function createMonster3D(
   bodyPivot.add(lowerJaw);
 
   // PLAYER'S ORIGINAL DRAWING PROJECTED AS WATER-BLURRED INK STAIN ON THE FRONT OF THE SPONGE
-  if (spriteUrl) {
+  if (spriteUrl && !defaultMonster) {
     const loader = new THREE.TextureLoader();
     const inkTex = loader.load(spriteUrl);
     inkTex.colorSpace = THREE.SRGBColorSpace;
@@ -231,6 +234,10 @@ export function createMonster3D(
     const globe = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 14), scleraMat);
     const pupil = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.52, 12, 12), redEyeMat);
     pupil.position.z = radius * 0.68;
+    if (defaultMonster) {
+      globe.scale.set(1.12, 1.48, 0.8);
+      pupil.visible = false;
+    }
     eyeGroup.add(globe, pupil);
     eyeGroup.position.set(x, y, z);
     upperTorso.add(eyeGroup);
@@ -286,7 +293,7 @@ export function createMonster3D(
   mouthCavity.scale.set(0.01, 0.01, 0.01);
 
   const throatMat = new THREE.MeshStandardMaterial({
-    color: 0x050506,
+    color: defaultMonster ? 0x4e1119 : 0x050506,
     roughness: 0.15,
     side: THREE.BackSide,
   });
@@ -339,12 +346,13 @@ export function createMonster3D(
       new THREE.Vector3(side * 0.78, 0.12, 0.16),
       new THREE.Vector3(side * 0.88, 0.86, 0.18),
     ]);
-    const armTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.048, 8, false), foamMat);
+    const armTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, defaultMonster ? 0.064 : 0.048, 8, false), foamMat);
     armGroup.add(armTube);
 
     // Large splayed 5-finger hooked horror hand with pierced hole in the palm
     const hand = new THREE.Group();
     hand.position.set(side * 0.88, 0.86, 0.18);
+    if (defaultMonster) hand.scale.setScalar(1.35);
     const palmRing = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.045, 8, 16), foamMat);
     hand.add(palmRing);
     for (let f = -2; f <= 2; f++) {

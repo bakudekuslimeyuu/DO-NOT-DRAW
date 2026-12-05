@@ -121,6 +121,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
   const unlockedRooms = useGameStore((s) => s.unlockedRooms);
   const monsterSpriteUrl = useGameStore((s) => s.monsterSpriteUrl);
   const monsterProfile = useGameStore((s) => s.monsterProfile);
+  const defaultMonster = useGameStore((s) => s.defaultMonster);
   const demoMode = useGameStore((s) => s.demoMode);
 
   const [hoveredHotspot, setHoveredHotspot] = useState<RoomHotspot | null>(null);
@@ -248,7 +249,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
     // Build Solid 3D Monster with Splittable Mouth Rig & Teeth Cavity
     const monsterParticleCount = quality === 'HIGH' ? 56 : quality === 'MEDIUM' ? 32 : 16;
     const monster3d = monsterSpriteUrl
-      ? createMonster3D(monsterSpriteUrl, monsterProfile, monsterParticleCount)
+      ? createMonster3D(monsterSpriteUrl, monsterProfile, monsterParticleCount, defaultMonster)
       : null;
     if (monster3d) {
       scene.add(monster3d.group);
@@ -658,7 +659,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
       composer.dispose();
       renderer.dispose();
     };
-  }, [settings.graphicsQuality, monsterSpriteUrl, monsterProfile]);
+  }, [settings.graphicsQuality, monsterSpriteUrl, monsterProfile, defaultMonster]);
 
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>

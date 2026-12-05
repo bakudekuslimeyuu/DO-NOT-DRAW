@@ -57,6 +57,7 @@ interface GameStoreState {
   monsterProfile: MonsterProfile | null;
   monsterRawImage: string | null;
   monsterSpriteUrl: string | null;
+  defaultMonster: boolean;
   monsterLocation: RoomId;
   monsterDistractedUntil: number;
   activeCompanion: CompanionEntity | null;
@@ -103,10 +104,10 @@ interface GameStoreState {
   setOfflineFallbackEnabled: (enabled: boolean) => void;
   setServerHealth: (health: ServerHealth) => void;
   setPermissions: (cam: 'unknown' | 'granted' | 'denied', mic: 'unknown' | 'granted' | 'denied') => void;
-  setMonsterData: (profile: MonsterProfile, rawImage: string, spriteUrl: string) => void;
+  setMonsterData: (profile: MonsterProfile, rawImage: string, spriteUrl: string, defaultMonster?: boolean) => void;
   setActiveCompanion: (companion: CompanionEntity) => void;
   useCompanionAbility: () => string;
-  addDialogue: (speaker: 'ECHO' | 'PLAYER' | 'SYSTEM', text: string, tone?: string) => void;
+  addDialogue: (speaker: 'ECHO' | 'PLAYER' | 'SYSTEM', text: string, tone?: string, spokenReply?: boolean) => void;
   clearSubtitle: () => void;
   showBanner: (title: string, message: string, severity?: 'info' | 'warning' | 'danger') => void;
   triggerJumpscare: (style?: JumpscareTrigger['style'], caption?: string) => void;
@@ -160,6 +161,7 @@ function createInitialPlayState(demoMode: boolean) {
     monsterProfile: null as MonsterProfile | null,
     monsterRawImage: null as string | null,
     monsterSpriteUrl: null as string | null,
+    defaultMonster: false,
     monsterLocation: 'observation_corridor' as RoomId,
     monsterDistractedUntil: 0,
     activeCompanion: null as CompanionEntity | null,
@@ -206,17 +208,25 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
   ...createInitialPlayState(false),
 
-  setPhase: (phase) => set({ phase }),
+  setPhase: (phase) => {
+    if (phase === 'PLAYING') {
+      soundEngine.stopEcho();
+      set({ phase, latestSubtitle: null });
+      return;
+    }
+    set({ phase });
+  },
   setDemoMode: (demoMode) => set({ demoMode }),
   setOfflineFallbackEnabled: (offlineFallbackEnabled) => set({ offlineFallbackEnabled }),
   setServerHealth: (serverHealth) => set({ serverHealth }),
   setPermissions: (cameraStatus, micStatus) => set({ cameraStatus, micStatus }),
 
-  setMonsterData: (monsterProfile, monsterRawImage, monsterSpriteUrl) =>
+  setMonsterData: (monsterProfile, monsterRawImage, monsterSpriteUrl, defaultMonster = false) =>
     set({
       monsterProfile,
       monsterRawImage,
       monsterSpriteUrl,
+      defaultMonster,
       monsterLocation: 'observation_corridor',
     }),
 
@@ -264,7 +274,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     return resultMsg;
   },
 
-  addDialogue: (speaker, text, tone) => {
+  addDialogue: (speaker, text, tone, spokenReply = false) => {
     const entry: EchoDialogueEntry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       speaker,
@@ -275,7 +285,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set((state) => ({
       dialogueHistory: [...state.dialogueHistory.slice(-30), entry],
     }));
-    if (speaker === 'ECHO') {
+    if (speaker === 'ECHO' && (get().phase !== 'PLAYING' || spokenReply)) {
       soundEngine.speakEcho(text, (latestSubtitle) => set({ latestSubtitle }));
     }
   },

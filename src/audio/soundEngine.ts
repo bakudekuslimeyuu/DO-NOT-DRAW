@@ -465,6 +465,14 @@ class HorrorSoundEngine {
   private echoQueue: { text: string; show?: (text: string) => void; done?: () => void }[] = [];
   private activeEcho: SpeechSynthesisUtterance | null = null;
 
+  public stopEcho() {
+    this.echoQueue = [];
+    if (!this.activeEcho) return;
+    this.activeEcho.onstart = null;
+    this.activeEcho = null;
+    window.speechSynthesis.cancel();
+  }
+
   public speakEcho(text: string, show?: (text: string) => void, done?: () => void) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window) ||
         this.settings.voiceVolume <= 0.01 || this.settings.masterVolume <= 0.01) {

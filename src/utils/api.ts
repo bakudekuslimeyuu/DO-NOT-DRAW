@@ -48,10 +48,11 @@ export async function fetchServerHealth(): Promise<ServerHealth> {
   }
 }
 
-export function apiAnalyzeMonster(imageDataUrl: string, allowOfflineFallback = false) {
+export function apiAnalyzeMonster(imageDataUrl: string, allowOfflineFallback = false, useDefault = false) {
   return postJson<MonsterProfile>('/api/monster/analyze', {
     imageDataUrl,
     allowOfflineFallback,
+    useDefault,
   });
 }
 

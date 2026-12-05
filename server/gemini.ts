@@ -1,6 +1,7 @@
 import { GoogleGenAI, Type, type Schema } from '@google/genai';
 import {
   MonsterProfileSchema,
+  MAX_MONSTER_EYE_MARKERS,
   ObjectInterpretationSchema,
   SketchbookInterpretationSchema,
   CompanionGenerationSchema,
@@ -174,6 +175,7 @@ const monsterSchema: Schema = {
       properties: {
         eyes: {
           type: Type.ARRAY,
+          maxItems: String(MAX_MONSTER_EYE_MARKERS),
           items: {
             type: Type.OBJECT,
             properties: {
@@ -240,8 +242,19 @@ const monsterSchema: Schema = {
 
 export async function analyzeMonsterDrawing(
   imageDataUrl: string,
-  allowOfflineFallback = false
+  allowOfflineFallback = false,
+  useDefault = false
 ): Promise<MonsterProfile> {
+  if (useDefault) {
+    const preset = getOfflineSampleMonster();
+    return {
+      ...preset,
+      name: 'THE SOAKER',
+      description: 'A yellow porous creature with pale eyes, long looping arms, and a needle-toothed mouth.',
+      visibleFeatures: ['Yellow sponge body', 'Two pale eyes', 'Long looping arms', 'A needle-toothed mouth'],
+      isOfflineSample: false,
+    };
+  }
   if (!isGeminiConfigured()) {
     if (allowOfflineFallback || process.env.OFFLINE_SAMPLE_MODE === 'true') {
       return getOfflineSampleMonster();
@@ -256,7 +269,7 @@ Inspect the ACTUAL visual features of the drawing: count eyes, limbs/arms, legs,
 For "name", return a short eerie epithet inspired by the drawing (e.g. "HUNDRED-EYED", "THAT WHICH FLIES WET", "NEEDLE-MAW", "THE BLIND LISTENER", "MANY-LEGGED").
 Map visible features accurately into visibleFeatures (explicitly mention words like "many eyes", "no eyes", "wings", "extra arms", "many legs", "big mouth/teeth", "horns/spikes", "tail", "shell/armor" ONLY when genuinely visible in the drawing!).
 IMPORTANT ANATOMY COORDINATES: Also locate normalized image coordinates (0.0 to 1.0, where x=0 is left, x=1 is right, y=0 is top, y=1 is bottom) for:
-- anatomy.eyes: list of {x, y, r} for each visible eye in the drawing (empty array [] if no eyes are drawn)
+- anatomy.eyes: list of {x, y, r} for up to ${MAX_MONSTER_EYE_MARKERS} clearly visible eyes (empty array [] if no eyes are drawn)
 - anatomy.mouth: {x, y, w, h} center & size of the mouth, or null if no mouth is drawn
 - anatomy.headBox: {x, y, w, h} center & size of the creature's head
 - anatomy.bodyBox: {x, y, w, h} center & size of the creature's full body`;

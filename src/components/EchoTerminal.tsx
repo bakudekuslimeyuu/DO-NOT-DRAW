@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Send, Mic, MicOff, Radio } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import { apiEchoChat } from '../utils/api';
@@ -6,6 +6,17 @@ import { soundEngine } from '../audio/soundEngine';
 
 interface EchoTerminalProps {
   onClose: () => void;
+}
+
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  abort: () => void;
 }
 
 const QUICK_PROMPTS = [
@@ -30,10 +41,17 @@ export const EchoTerminal: React.FC<EchoTerminalProps> = ({ onClose }) => {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [listening, setListening] = useState(false);
+  const recognition = useRef<BrowserSpeechRecognition | null>(null);
+
+  useEffect(() => () => {
+    const active = recognition.current;
+    recognition.current = null;
+    active?.abort();
+  }, []);
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || sending || recognition.current) return;
     soundEngine.playClick();
     addDialogue('PLAYER', trimmed);
     setInput('');
@@ -53,27 +71,19 @@ export const EchoTerminal: React.FC<EchoTerminalProps> = ({ onClose }) => {
         },
         offlineFallbackEnabled || serverHealth.offlineSampleMode
       );
-      addDialogue('ECHO', res.reply, res.tone);
+      addDialogue('ECHO', res.reply, res.tone, true);
       if (res.suggestedEvent && Math.random() < 0.45) {
         executeGameAction({ type: 'TRIGGER_HORROR_EVENT', eventType: res.suggestedEvent });
       }
     } catch {
-      addDialogue('ECHO', 'Signal static... you are still locked in here with what you drew.', 'unsettling');
+      addDialogue('ECHO', 'Signal static... you are still locked in here with what you drew.', 'unsettling', true);
     } finally {
       setSending(false);
     }
   };
 
   const toggleVoiceInput = () => {
-    interface BrowserSpeechRecognition {
-      lang: string;
-      interimResults: boolean;
-      maxAlternatives: number;
-      onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-      onerror: (() => void) | null;
-      onend: (() => void) | null;
-      start: () => void;
-    }
+    if (sending) return;
     const win = window as unknown as {
       SpeechRecognition?: new () => BrowserSpeechRecognition;
       webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
@@ -85,7 +95,10 @@ export const EchoTerminal: React.FC<EchoTerminalProps> = ({ onClose }) => {
       return;
     }
 
-    if (listening) {
+    if (recognition.current) {
+      const active = recognition.current;
+      recognition.current = null;
+      active.abort();
       setListening(false);
       return;
     }
@@ -95,19 +108,34 @@ export const EchoTerminal: React.FC<EchoTerminalProps> = ({ onClose }) => {
       rec.lang = 'en-US';
       rec.interimResults = false;
       rec.maxAlternatives = 1;
+      recognition.current = rec;
       setListening(true);
       rec.onresult = (event) => {
+        if (recognition.current !== rec) return;
         const transcript = event.results[0]?.[0]?.transcript || '';
+        recognition.current = null;
+        rec.abort();
         setListening(false);
         if (transcript) {
           void sendMessage(transcript);
         }
       };
-      rec.onerror = () => setListening(false);
-      rec.onend = () => setListening(false);
+      rec.onerror = (event) => {
+        if (recognition.current !== rec) return;
+        addDialogue('SYSTEM', event.error === 'not-allowed'
+          ? 'Microphone access was denied. Allow access in your browser or use text input.'
+          : 'Voice input could not hear you. Try again or use text input.');
+      };
+      rec.onend = () => {
+        if (recognition.current !== rec) return;
+        recognition.current = null;
+        setListening(false);
+      };
       rec.start();
     } catch {
+      recognition.current = null;
       setListening(false);
+      addDialogue('SYSTEM', 'Could not start voice input. Use text input or try again.');
     }
   };
 
@@ -239,7 +267,7 @@ export const EchoTerminal: React.FC<EchoTerminalProps> = ({ onClose }) => {
             <button
               key={q}
               onClick={() => void sendMessage(q)}
-              disabled={sending}
+              disabled={sending || listening}
               style={{
                 padding: '4px 9px',
                 fontSize: 11,
@@ -272,9 +300,12 @@ export const EchoTerminal: React.FC<EchoTerminalProps> = ({ onClose }) => {
             className={`lab-btn ${listening ? 'lab-btn-danger' : ''}`}
             style={{ padding: '8px 12px' }}
             onClick={toggleVoiceInput}
-            title="Speak to ECHO"
+            disabled={sending}
+            aria-pressed={listening}
+            aria-label={listening ? 'Stop listening' : 'Speak to Echo'}
           >
             {listening ? <MicOff size={15} /> : <Mic size={15} />}
+            {listening ? 'Listening' : 'Speak'}
           </button>
           <input
             type="text"
@@ -282,9 +313,9 @@ export const EchoTerminal: React.FC<EchoTerminalProps> = ({ onClose }) => {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={listening ? 'Listening...' : 'Transmit message to ECHO...'}
-            disabled={sending}
+            disabled={sending || listening}
           />
-          <button type="submit" className="lab-btn lab-btn-primary" disabled={sending || !input.trim()}>
+          <button type="submit" className="lab-btn lab-btn-primary" disabled={sending || listening || !input.trim()}>
             <Send size={15} />
           </button>
         </form>

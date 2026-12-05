@@ -49,12 +49,12 @@ function handleError(res: Response, err: unknown, label: string) {
 
 aiRouter.post('/monster/analyze', async (req: Request, res: Response) => {
   try {
-    const { imageDataUrl, allowOfflineFallback } = req.body ?? {};
+    const { imageDataUrl, allowOfflineFallback, useDefault } = req.body ?? {};
     if (typeof imageDataUrl !== 'string' || imageDataUrl.length < 100) {
       res.status(400).json({ error: 'INVALID_IMAGE', message: 'A valid drawing image is required.' });
       return;
     }
-    const profile = await analyzeMonsterDrawing(imageDataUrl, Boolean(allowOfflineFallback));
+    const profile = await analyzeMonsterDrawing(imageDataUrl, Boolean(allowOfflineFallback), useDefault === true);
     res.json(profile);
   } catch (err) {
     handleError(res, err, 'monster/analyze');

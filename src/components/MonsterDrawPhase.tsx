@@ -15,18 +15,19 @@ export const MonsterDrawPhase: React.FC = () => {
   const handleAnalyze = async (
     imageDataUrl: string,
     _intention: string,
-    allowOfflineFallback: boolean
+    allowOfflineFallback: boolean,
+    isDefault = false
   ) => {
     const useFallback = allowOfflineFallback || serverHealth.offlineSampleMode;
     if (allowOfflineFallback) setOfflineFallbackEnabled(true);
 
-    const profile = await apiAnalyzeMonster(imageDataUrl, useFallback);
+    const profile = await apiAnalyzeMonster(imageDataUrl, useFallback, isDefault);
     const spriteUrl = await isolateDrawingFromPaper(
       imageDataUrl,
       profile.visualEffects?.glowColor || '#dc2626'
     );
 
-    setMonsterData(profile, imageDataUrl, spriteUrl);
+    setMonsterData(profile, imageDataUrl, spriteUrl, isDefault);
     soundEngine.playScanComplete();
     setPhase('MONSTER_REVEAL');
   };
@@ -62,10 +63,11 @@ export const MonsterDrawPhase: React.FC = () => {
 
       <SketchPad
         title="IDENTITY VERIFICATION — DRAW A CREATURE"
-        subtitle="ECHO: “Sketch any creature here, or choose the sample to begin. Don't worry—it's only a drawing.”"
+        subtitle="ECHO: “Draw a creature here or select Use Default, then submit your sketch.”"
         loadingText="ANALYSING SUBJECT..."
         submitLabel="SUBMIT DRAWING TO ECHO"
         showSampleSketchButton={true}
+        previewDefault
         onSubmit={handleAnalyze}
       />
     </div>

@@ -9,17 +9,19 @@ interface SketchPadProps {
   showIntentionInput?: boolean;
   intentionPlaceholder?: string;
   showSampleSketchButton?: boolean;
+  previewDefault?: boolean;
   onCancel?: () => void;
-  onSubmit: (image: string, intention: string, allowOfflineFallback: boolean) => Promise<void>;
+  onSubmit: (image: string, intention: string, allowOfflineFallback: boolean, isDefault?: boolean) => Promise<void>;
 }
 
 export const SketchPad: React.FC<SketchPadProps> = ({
   title, subtitle, loadingText, submitLabel, showIntentionInput,
-  intentionPlaceholder, showSampleSketchButton, onCancel, onSubmit,
+  intentionPlaceholder, showSampleSketchButton, previewDefault, onCancel, onSubmit,
 }) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pointer = useRef<number | null>(null);
   const [hasInk, setHasInk] = useState(false);
+  const [defaultSketch, setDefaultSketch] = useState<string | null>(null);
   const [intention, setIntention] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -33,6 +35,7 @@ export const SketchPad: React.FC<SketchPadProps> = ({
     const x = (event.clientX - bounds.left) * surface.width / bounds.width;
     const y = (event.clientY - bounds.top) * surface.height / bounds.height;
     if (start) {
+      setDefaultSketch(null);
       pointer.current = event.pointerId;
       surface.setPointerCapture(event.pointerId);
       context.beginPath();
@@ -63,9 +66,33 @@ export const SketchPad: React.FC<SketchPadProps> = ({
         context.fillRect(0, 0, surface.width, surface.height);
         context.restore();
       }
-      await onSubmit(sample ? generateSampleSketchDataUrl() : surface.toDataURL(), intention, true);
+      await onSubmit(defaultSketch ?? (sample ? generateSampleSketchDataUrl() : surface.toDataURL()),
+        intention, true, defaultSketch !== null);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not submit the sketch. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadDefault = async () => {
+    const surface = canvas.current;
+    const context = surface?.getContext('2d');
+    if (!surface || !context) return;
+    setBusy(true);
+    setError('');
+    try {
+      const source = generateSampleSketchDataUrl();
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      context.fillStyle = '#f3efe6';
+      context.fillRect(0, 0, surface.width, surface.height);
+      context.drawImage(image, (surface.width - surface.height) / 2, 0, surface.height, surface.height);
+      setDefaultSketch(source);
+      setHasInk(true);
+    } catch {
+      setError('Could not load the default sketch. Try again.');
     } finally {
       setBusy(false);
     }
@@ -98,8 +125,13 @@ export const SketchPad: React.FC<SketchPadProps> = ({
           const surface = canvas.current;
           surface?.getContext('2d')?.clearRect(0, 0, surface.width, surface.height);
           setHasInk(false);
+          setDefaultSketch(null);
         }}>Clear</button>
-        {showSampleSketchButton && <button className="lab-btn" disabled={busy} onClick={() => void submit(true)}>Use sample sketch</button>}
+        {showSampleSketchButton && (
+          <button className="lab-btn" disabled={busy} onClick={() => void (previewDefault ? loadDefault() : submit(true))}>
+            {previewDefault ? 'Use Default' : 'Use sample sketch'}
+          </button>
+        )}
         {onCancel && <button className="lab-btn" disabled={busy} onClick={onCancel}>Back</button>}
       </div>
     </section>
