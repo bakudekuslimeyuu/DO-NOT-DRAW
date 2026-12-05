@@ -149,7 +149,17 @@ export const EchoTerminal: React.FC<EchoTerminalProps> = ({ onClose }) => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Radio size={16} color="#4ade80" />
+            <img
+              src="/assets/echo_avatar.jpg"
+              alt="ECHO"
+              style={{
+                width: 36,
+                height: 36,
+                objectFit: 'cover',
+                objectPosition: 'top',
+                border: '1px solid rgba(74,222,128,0.55)',
+              }}
+            />
             <div>
               <div style={{ fontSize: 13, color: '#4ade80', fontWeight: 700, letterSpacing: '0.16em' }}>
                 INFRASTRUCTURE #674 // ECHO LINK

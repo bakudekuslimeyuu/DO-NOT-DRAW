@@ -95,7 +95,7 @@ export const MonsterReveal: React.FC = () => {
           }}
         >
           <img
-            src="/assets/echo_avatar.png"
+            src="/assets/echo_avatar.jpg"
             alt="ECHO — LAB-09 AI"
             className={
               breachStage === 'BREACH' && !settings.reducedMotion
