@@ -58,6 +58,25 @@ export const HORROR_EVENTS = [
   'MONSTER_APPROACH',
 ] as const;
 
+export const SOAKER_MUTATIONS = [
+  'EXTRA_EYES',
+  'NO_EYES',
+  'EXTRA_ARMS',
+  'WINGS',
+  'MANY_LEGS',
+  'BIG_MOUTH',
+  'HORNS',
+  'TAIL',
+  'SHELL',
+  'PATTERN',
+] as const;
+
+export const SoakerMutationSpecSchema = z.object({
+  id: z.enum(SOAKER_MUTATIONS),
+  count: z.number().transform((n) => clamp(n, 1, 8)),
+  label: z.string().max(48),
+  effectSummary: z.string().max(120),
+});
 export const ROOM_IDS = [
   'containment_chamber',
   'observation_corridor',

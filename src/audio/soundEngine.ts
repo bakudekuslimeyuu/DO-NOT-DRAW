@@ -4,6 +4,7 @@ class HorrorSoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private ambientGain: GainNode | null = null;
+  private ambientFilter: BiquadFilterNode | null = null;
   private ambientOsc1: OscillatorNode | null = null;
   private ambientOsc2: OscillatorNode | null = null;
   private isAmbientRunning = false;
@@ -66,7 +67,8 @@ class HorrorSoundEngine {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 140;
+    filter.frequency.value = 320;
+    this.ambientFilter = filter;
 
     this.ambientGain = this.ctx.createGain();
     this.ambientGain.gain.value = 0.08 * this.settings.sfxVolume;
@@ -379,6 +381,17 @@ class HorrorSoundEngine {
     osc.stop(now + 0.095);
   }
 
+  /**
+   * THE SOAKER absorbs sound: as it gets closer (< 12m), ambience muffles down via lowpass.
+   * Sudden muffled silence warns the player it is right near them.
+   */
+  public setSoundAbsorption(distanceMeters: number) {
+    if (!this.ctx || !this.ambientFilter || !this.ambientGain) return;
+    const proximity = Math.max(0, Math.min(1, 1 - distanceMeters / 12));
+    const cutoff = 320 - proximity * 250; // drops to 70Hz muffled silence when close
+    this.ambientFilter.frequency.setTargetAtTime(cutoff, this.ctx.currentTime, 0.25);
+  }
+
   public playSpatialMonsterCue(x: number, y: number, z: number) {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
@@ -391,19 +404,28 @@ class HorrorSoundEngine {
     panner.positionY.value = y;
     panner.positionZ.value = z;
 
+    // Wet squelch / waterlogged sponge gurgle
     const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(68, now);
-    osc.frequency.linearRampToValueAtTime(46, now + 0.42);
-    gain.gain.setValueAtTime(this.getSfxGain(0.16), now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    osc.frequency.setValueAtTime(92, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.18);
+    osc.frequency.exponentialRampToValueAtTime(125, now + 0.34);
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(340, now);
+    filter.frequency.exponentialRampToValueAtTime(780, now + 0.25);
+    filter.Q.value = 4.2;
 
-    osc.connect(gain);
+    gain.gain.setValueAtTime(this.getSfxGain(0.18), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+
+    osc.connect(filter);
+    filter.connect(gain);
     gain.connect(panner);
     panner.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.46);
+    osc.stop(now + 0.45);
   }
 
   public speakEcho(text: string) {

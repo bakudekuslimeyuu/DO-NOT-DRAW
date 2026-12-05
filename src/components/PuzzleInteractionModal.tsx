@@ -339,7 +339,7 @@ export const PuzzleInteractionModal: React.FC<PuzzleInteractionModalProps> = ({
                   onClose();
                 }}
               >
-                ENGAGE CONTAINMENT CLAMPS USING MONSTER WEAKNESS (ENDING A: CONTAINMENT)
+                ENGAGE CORE DEHYDRATION CHAMBER — SHRIVEL & SEAL THE SOAKER (ENDING A: CONTAINMENT)
               </button>
             )}
 

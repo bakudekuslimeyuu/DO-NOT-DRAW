@@ -57,13 +57,13 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
       },
       {
         id: 'scientific_notes',
-        label: 'Dr. Vance’s Lab Notes',
+        label: 'Staff Note: "DON’T DRAW NEAR IT"',
         x: 42,
         y: 66,
         width: 16,
         height: 14,
         description:
-          'Frantic handwritten notes: "ECHO does not verify imagination. It harvests it. Frequency 09-4-7 severs the Imagination Core."',
+          'Water-stained staff warning: "DON’T DRAW NEAR IT. Test #01 was just a kitchen sponge doodled on scrap paper. ECHO materialised it—The Soaker absorbs water, sound, and every sketch we feed it. HEAT / DEHYDRATION or SALT shrivels it. Frequency 09-4-7 severs ECHO."',
         clueId: 'clue_echo_truth_1',
         accent: 'green',
       },
@@ -181,13 +181,13 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
     hotspots: [
       {
         id: 'containment_clamps',
-        label: 'Entity Containment Array',
+        label: 'Core Dehydration Chamber',
         x: 34,
         y: 26,
         width: 32,
         height: 36,
         description:
-          'The central containment field. Engage the clamps using your monster’s weakness, a distraction, or drawn tool to trap it permanently (Ending A: Containment).',
+          'The central thermal dehydration array. Engage maximum heat purge (or use a scanned heat/salt source) to shrivel and seal THE SOAKER permanently (Ending A: Containment).',
         puzzleId: 'puzzle_final_containment',
         accent: 'blue',
       },

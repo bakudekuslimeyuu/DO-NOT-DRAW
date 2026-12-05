@@ -574,11 +574,13 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
             coreUnlocked
           );
 
-          if (aiRes.distanceToPlayer < 12 && elapsed - lastMonsterCue > 4.5) {
+          soundEngine.setSoundAbsorption(aiRes.distanceToPlayer);
+
+          if (aiRes.distanceToPlayer < 12 && elapsed - lastMonsterCue > 4.2) {
             lastMonsterCue = elapsed;
             soundEngine.playSpatialMonsterCue(
               monster3d.group.position.x,
-              monster3d.group.position.y + 1.4,
+              monster3d.group.position.y + 1.2,
               monster3d.group.position.z
             );
           }

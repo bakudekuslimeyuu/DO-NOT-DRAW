@@ -28,53 +28,85 @@ const WAYPOINTS: Waypoint[] = [
   { id: 'core_east', room: 'imagination_core', pos: new THREE.Vector3(4.0, 0, -34.0), neighbors: ['core_entry', 'core_west'] },
 ];
 
-const INK_CREATURE_VERTEX = `
-  uniform float uTime;
-  uniform float uCrawling;
-  uniform float uJawTear;
-  varying vec2 vUv;
+/**
+ * Generates a wet, mouldy, porous kitchen-sponge PBR texture (with dark rotten holes & wet red flesh cavities)
+ */
+function createSpongeFoamTexture(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
 
-  void main() {
-    vUv = uv;
-    vec3 p = position;
-    // Crawling ink edges
-    p.x += sin(uTime * 11.0 + position.y * 9.0) * 0.012 * uCrawling;
-    p.y += cos(uTime * 9.5 + position.x * 8.0) * 0.008 * uCrawling;
-    // Outward mouth corner tear when jaw splits open
-    p.x *= (1.0 + uJawTear * 0.42);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  const b = document.createElement('canvas');
+  b.width = size;
+  b.height = size;
+  const bCtx = b.getContext('2d')!;
+
+  // Mouldy off-white / pale beige foam base (reads as crisp pale grey in monochrome)
+  ctx.fillStyle = '#a8a496';
+  ctx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#c0c0c0';
+  bCtx.fillRect(0, 0, size, size);
+
+  // Damp mould patches
+  for (let i = 0; i < 45; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = 18 + Math.random() * 48;
+    const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
+    grad.addColorStop(0, 'rgba(38, 42, 36, 0.45)');
+    grad.addColorStop(1, 'rgba(38, 42, 36, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
   }
-`;
 
-const INK_CREATURE_FRAGMENT = `
-  uniform sampler2D uMap;
-  uniform float uTime;
-  uniform float uGlitch;
-  uniform float uOpacity;
-  varying vec2 vUv;
+  // Fine porous foam grain
+  for (let i = 0; i < 1600; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = 1.5 + Math.random() * 4.5;
+    ctx.fillStyle = 'rgba(22, 22, 24, 0.52)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
 
-  void main() {
-    vec2 uv = vUv;
-    float slice = step(0.955, fract(sin(floor(uv.y * 28.0) * 91.7 + floor(uTime * 12.0) * 13.1) * 43758.5453));
-    uv.x += slice * sin(uTime * 45.0) * 0.035 * uGlitch;
-
-    vec4 tex = texture2D(uMap, uv);
-    if (tex.a < 0.15) discard;
-
-    // Preserve solid near-black ink & crisp light-grey rim halo so it reads in both dark & lit areas
-    gl_FragColor = vec4(tex.rgb, tex.a * uOpacity);
+    bCtx.fillStyle = '#383838';
+    bCtx.beginPath();
+    bCtx.arc(x, y, r, 0, Math.PI * 2);
+    bCtx.fill();
   }
-`;
 
-function createClippedPlane(width: number, height: number, vMin: number, vMax: number): THREE.PlaneGeometry {
-  const geo = new THREE.PlaneGeometry(width, height, 8, 4);
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) {
-    const v = uv.getY(i);
-    uv.setY(i, vMin + v * (vMax - vMin));
+  // Deep rotten cavities (some leaking dark grey water, a few exposing wet dark red flesh)
+  for (let i = 0; i < 24; i++) {
+    const x = 30 + Math.random() * (size - 60);
+    const y = 30 + Math.random() * (size - 60);
+    const rx = 10 + Math.random() * 18;
+    const ry = 8 + Math.random() * 15;
+    const hasFlesh = i % 5 === 0;
+
+    ctx.fillStyle = '#141315';
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx + 3, ry + 3, Math.random() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = hasFlesh ? '#6e1010' : '#08080a';
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    bCtx.fillStyle = '#050505';
+    bCtx.beginPath();
+    bCtx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    bCtx.fill();
   }
-  uv.needsUpdate = true;
-  return geo;
+
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bumpMap = new THREE.CanvasTexture(b);
+  return { map, bumpMap };
 }
 
 export interface Monster3DController {
@@ -104,169 +136,354 @@ export function createMonster3D(
   const rigRoot = new THREE.Group();
   group.add(rigRoot);
 
-  const creatureHeight = (profile?.visualEffects.scaleBias ?? 1.0) * 2.35;
-  const creatureWidth = creatureHeight;
+  const disposables: Array<{ dispose: () => void }> = [];
+  const mutations = profile?.mutations ?? [];
+  const hasMut = (id: string) => mutations.some((m) => m.id === id);
+  const mutCount = (id: string) => mutations.find((m) => m.id === id)?.count ?? 0;
 
-  // Determine normalized mouth split line (0 = bottom, 1 = top in UV space)
-  // Gemini y is 0=top..1=bottom, so UV v = 1 - y
-  const anatomy = profile?.anatomy;
-  let mouthYImg = 0.58;
-  if (anatomy?.mouth) {
-    mouthYImg = anatomy.mouth.y;
-  } else if (anatomy?.headBox) {
-    // Lower third of head if no mouth exists
-    mouthYImg = Math.min(0.85, anatomy.headBox.y + anatomy.headBox.h * 0.28);
-  }
-  const splitV = Math.max(0.22, Math.min(0.76, 1.0 - mouthYImg));
-  const splitWorldY = splitV * creatureHeight;
+  // Wet porous sponge PBR material
+  const spongeTex = createSpongeFoamTexture();
+  disposables.push(spongeTex.map, spongeTex.bumpMap);
 
-  const loader = new THREE.TextureLoader();
-  const texture = loader.load(spriteUrl);
-  texture.colorSpace = THREE.SRGBColorSpace;
-
-  const upperMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uMap: { value: texture },
-      uTime: { value: 0 },
-      uCrawling: { value: 1.0 },
-      uJawTear: { value: 0.0 },
-      uGlitch: { value: profile?.visualEffects.glitchIntensity ?? 0.45 },
-      uOpacity: { value: 0.98 },
-    },
-    vertexShader: INK_CREATURE_VERTEX,
-    fragmentShader: INK_CREATURE_FRAGMENT,
-    transparent: true,
-    side: THREE.DoubleSide,
+  const foamMat = new THREE.MeshStandardMaterial({
+    map: spongeTex.map,
+    bumpMap: spongeTex.bumpMap,
+    bumpScale: 0.08,
+    roughness: 0.34, // wet high-gloss layer
+    metalness: 0.08,
   });
+  const scourPadMat = new THREE.MeshStandardMaterial({
+    color: 0x262e26,
+    roughness: 0.92,
+    metalness: 0.05,
+  });
+  const crustShellMat = new THREE.MeshStandardMaterial({
+    color: 0x4b4a45,
+    roughness: 0.95,
+    metalness: 0.12,
+  });
+  const boneMat = new THREE.MeshStandardMaterial({ color: 0xe4e4e7, roughness: 0.35 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.4 });
+  const redEyeMat = new THREE.MeshBasicMaterial({ color: 0xff1414 });
+  const scleraMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.2 });
+  const tongueMat = new THREE.MeshStandardMaterial({ color: 0x6f7570, roughness: 0.22 });
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xe4e4e7, roughness: 0.3 });
 
-  const lowerMat = upperMat.clone();
-  lowerMat.uniforms = {
-    uMap: { value: texture },
-    uTime: { value: 0 },
-    uCrawling: { value: 1.0 },
-    uJawTear: { value: 0.0 },
-    uGlitch: { value: profile?.visualEffects.glitchIntensity ?? 0.45 },
-    uOpacity: { value: 0.98 },
+  [foamMat, scourPadMat, crustShellMat, boneMat, bootMat, redEyeMat, scleraMat, tongueMat, toothMat].forEach((m) =>
+    disposables.push(m)
+  );
+
+  // =========================================================================
+  // 1. TWO-LAYER KITCHEN SPONGE BODY (~1.65 m tall total, hunched forward)
+  // =========================================================================
+  const bodyPivot = new THREE.Group();
+  bodyPivot.position.set(0, 0.56, 0);
+  bodyPivot.rotation.x = 0.08; // soaked, sagging, bent forward
+  rigRoot.add(bodyPivot);
+
+  // Upper Sponge Half (splits upward when mouth opens!)
+  const upperTorso = new THREE.Group();
+  upperTorso.position.set(0, 0.52, 0);
+  const upperBlock = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.62, 0.44), foamMat);
+  upperBlock.position.y = 0.31;
+  upperBlock.castShadow = true;
+  upperTorso.add(upperBlock);
+
+  // Dark green/black scouring-pad scalp layer on top
+  const scourScalp = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, 0.48), scourPadMat);
+  scourScalp.position.y = 0.66;
+  upperTorso.add(scourScalp);
+  bodyPivot.add(upperTorso);
+
+  // Lower Sponge Jaw Half (splits downward when horizontal tear opens!)
+  const lowerJaw = new THREE.Group();
+  lowerJaw.position.set(0, 0.52, 0);
+  const lowerBlock = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.44, 0.42), foamMat);
+  lowerBlock.position.y = -0.22;
+  lowerBlock.castShadow = true;
+  lowerJaw.add(lowerBlock);
+  bodyPivot.add(lowerJaw);
+
+  // PLAYER'S ORIGINAL DRAWING PROJECTED AS WATER-BLURRED INK STAIN ON THE FRONT OF THE SPONGE
+  if (spriteUrl) {
+    const loader = new THREE.TextureLoader();
+    const inkTex = loader.load(spriteUrl);
+    inkTex.colorSpace = THREE.SRGBColorSpace;
+    disposables.push(inkTex);
+
+    const stainMat = new THREE.MeshBasicMaterial({
+      map: inkTex,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    });
+    disposables.push(stainMat);
+    const stainDecal = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86), stainMat);
+    stainDecal.position.set(0, 0.18, 0.235);
+    upperTorso.add(stainDecal);
+  }
+
+  // =========================================================================
+  // 2. BASE BULGING EYES (OR SUNKEN EYELESS PORES IF NO_EYES MUTATION)
+  // =========================================================================
+  const addBulgingEye = (x: number, y: number, z: number, radius: number) => {
+    const eyeGroup = new THREE.Group();
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 14), scleraMat);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.52, 12, 12), redEyeMat);
+    pupil.position.z = radius * 0.68;
+    eyeGroup.add(globe, pupil);
+    eyeGroup.position.set(x, y, z);
+    upperTorso.add(eyeGroup);
   };
 
-  // UPPER HALF (Head + Upper Body above mouth line)
-  const upperH = creatureHeight * (1 - splitV);
-  const upperGroup = new THREE.Group();
-  upperGroup.position.set(0, splitWorldY, 0);
-  const upperMesh = new THREE.Mesh(createClippedPlane(creatureWidth, upperH, splitV, 1.0), upperMat);
-  upperMesh.position.y = upperH / 2;
-  upperGroup.add(upperMesh);
-  rigRoot.add(upperGroup);
+  if (hasMut('NO_EYES')) {
+    // Sunken closed eye sockets + widened dark acoustic ear-pores on the sides
+    [-0.22, 0.22].forEach((ex) => {
+      const socket = new THREE.Mesh(
+        new THREE.CircleGeometry(0.11, 14),
+        new THREE.MeshBasicMaterial({ color: 0x060608 })
+      );
+      socket.position.set(ex, 0.36, 0.225);
+      upperTorso.add(socket);
+    });
+    [-0.5, 0.5].forEach((sx) => {
+      const earPore = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.08, 0.12, 12),
+        new THREE.MeshBasicMaterial({ color: 0x050506 })
+      );
+      earPore.rotation.z = Math.PI / 2;
+      earPore.position.set(sx, 0.35, 0);
+      upperTorso.add(earPore);
+    });
+  } else {
+    // Base two mismatched bulging eyeballs
+    addBulgingEye(-0.22, 0.38, 0.22, 0.135);
+    addBulgingEye(0.22, 0.35, 0.22, 0.115);
+  }
 
-  // LOWER HALF (Jaw + Lower Body below mouth line)
-  const lowerH = creatureHeight * splitV;
-  const lowerGroup = new THREE.Group();
-  lowerGroup.position.set(0, splitWorldY, 0);
-  const lowerMesh = new THREE.Mesh(createClippedPlane(creatureWidth, lowerH, 0.0, splitV), lowerMat);
-  lowerMesh.position.y = -lowerH / 2;
-  lowerGroup.add(lowerMesh);
-  rigRoot.add(lowerGroup);
+  // EXTRA_EYES mutation: push 1..8 extra red eyes out of the sponge pores
+  if (hasMut('EXTRA_EYES')) {
+    const count = Math.min(8, Math.max(3, mutCount('EXTRA_EYES')));
+    const mapped = profile?.anatomy?.eyes ?? [];
+    for (let i = 0; i < count; i++) {
+      const e = mapped[i];
+      const ex = e ? (e.x - 0.5) * 0.8 : (Math.random() - 0.5) * 0.78;
+      const ey = e ? (0.75 - e.y) * 0.65 + 0.15 : 0.12 + Math.random() * 0.45;
+      addBulgingEye(ex, Math.max(0.08, Math.min(0.56, ey)), 0.23, 0.065 + Math.random() * 0.03);
+    }
+  }
 
-  // EMISSIVE RED EYES AT GEMINI ANATOMY COORDINATES (the ONLY red in view!)
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1111 });
-  const eyesData =
-    anatomy?.eyes && anatomy.eyes.length > 0
-      ? anatomy.eyes
-      : [
-          { x: 0.44, y: 0.44, r: 0.025 },
-          { x: 0.56, y: 0.44, r: 0.025 },
-        ];
-  const eyeMeshes: THREE.Mesh[] = [];
-  eyesData.forEach((eye) => {
-    const ex = (eye.x - 0.5) * creatureWidth;
-    const ey = (1.0 - eye.y) * creatureHeight - splitWorldY;
-    const er = Math.max(0.032, eye.r * creatureWidth * 0.75);
-    const eMesh = new THREE.Mesh(new THREE.SphereGeometry(er, 12, 12), eyeMat);
-    eMesh.position.set(ex, ey, 0.03);
-    upperGroup.add(eMesh);
-    eyeMeshes.push(eMesh);
-  });
+  // Crimson point light from the Soaker's eyes
+  const eyeLight = new THREE.PointLight(0xdc2626, 6.0, 7.0, 1.6);
+  eyeLight.position.set(0, 0.4, 0.55);
+  upperTorso.add(eyeLight);
 
-  // Red eye point light (subtle crimson glow around eyes)
-  const eyeLight = new THREE.PointLight(0xdc2626, 5.5, 6.5, 1.6);
-  eyeLight.position.set(0, upperH * 0.45, 0.45);
-  upperGroup.add(eyeLight);
-
-  // PROCEDURAL 3D THROAT CAVITY + 3 CONCENTRIC RINGS OF SHARP TEETH
+  // =========================================================================
+  // 3. HORIZONTAL TEAR MOUTH, NEEDLE TEETH RINGS & GREY DRIPPING TONGUE
+  // =========================================================================
   const mouthCavity = new THREE.Group();
-  mouthCavity.position.set(0, splitWorldY, -0.06);
-  mouthCavity.scale.set(0.001, 0.001, 0.001);
+  mouthCavity.position.set(0, 0.5, 0.02);
+  mouthCavity.scale.set(0.01, 0.01, 0.01);
 
   const throatMat = new THREE.MeshStandardMaterial({
     color: 0x050506,
-    roughness: 0.18, // wet inner sheen
-    metalness: 0.35,
+    roughness: 0.15,
     side: THREE.BackSide,
   });
-  const throatTunnel = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.45, 2.2, 20, 1, true), throatMat);
+  disposables.push(throatMat);
+
+  const throatTunnel = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.35, 1.8, 18, 1, true), throatMat);
   throatTunnel.rotation.x = Math.PI / 2;
-  throatTunnel.position.z = -1.05;
+  throatTunnel.position.z = -0.85;
   mouthCavity.add(throatTunnel);
 
-  const throatBackCap = new THREE.Mesh(
-    new THREE.CircleGeometry(0.46, 16),
-    new THREE.MeshBasicMaterial({ color: 0x010101 })
-  );
-  throatBackCap.position.z = -2.14;
-  mouthCavity.add(throatBackCap);
-
-  // 3 Rings of sharp white/ink conical teeth pointing inward
-  const toothGeo = new THREE.ConeGeometry(0.075, 0.36, 6);
-  const toothMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.35, metalness: 0.1 });
-  const ringConfigs = [
-    { radius: 0.88, z: -0.18, count: 16, scale: 1.0 },
-    { radius: 0.72, z: -0.68, count: 14, scale: 0.92 },
-    { radius: 0.56, z: -1.2, count: 12, scale: 0.85 },
-  ];
-  ringConfigs.forEach((rc) => {
-    for (let i = 0; i < rc.count; i++) {
-      const angle = (i / rc.count) * Math.PI * 2;
-      const tooth = new THREE.Mesh(toothGeo, toothMat);
-      tooth.position.set(Math.cos(angle) * rc.radius, Math.sin(angle) * rc.radius, rc.z);
-      // Point tooth inward toward center of throat
-      tooth.rotation.z = angle + Math.PI / 2;
-      tooth.rotation.x = 0.25;
-      tooth.scale.setScalar(rc.scale);
-      mouthCavity.add(tooth);
+  const toothGeo = new THREE.ConeGeometry(0.036, 0.26, 5);
+  disposables.push(toothGeo);
+  const ringCount = hasMut('BIG_MOUTH') ? 3 : 2;
+  for (let r = 0; r < ringCount; r++) {
+    const rad = 0.56 - r * 0.12;
+    const zPos = -0.08 - r * 0.42;
+    const teethInRing = 14 - r * 2;
+    for (let i = 0; i < teethInRing; i++) {
+      const ang = (i / teethInRing) * Math.PI * 2;
+      const t = new THREE.Mesh(toothGeo, toothMat);
+      t.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad * 0.72, zPos);
+      t.rotation.z = ang + Math.PI / 2;
+      mouthCavity.add(t);
     }
-  });
-  rigRoot.add(mouthCavity);
+  }
 
-  // FLOOR CONTACT SHADOW DISC
+  // Dripping grey foam tongue lolling out of the tear
+  const tongueCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.08, -0.2),
+    new THREE.Vector3(0.04, -0.16, 0.22),
+    new THREE.Vector3(-0.02, -0.36, 0.36),
+  ]);
+  const tongueMesh = new THREE.Mesh(new THREE.TubeGeometry(tongueCurve, 10, 0.065, 8, false), tongueMat);
+  mouthCavity.add(tongueMesh);
+  bodyPivot.add(mouthCavity);
+
+  // =========================================================================
+  // 4. ABSURDLY LONG ROPE-LIKE FOAM ARMS + 5-FINGER PIERCED-PALM HANDS
+  // =========================================================================
+  const armPivots: THREE.Group[] = [];
+  const createRopeArm = (side: -1 | 1, yOffset = 0.24, zOffset = 0) => {
+    const armGroup = new THREE.Group();
+    armGroup.position.set(side * 0.5, yOffset, zOffset);
+
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(side * 0.38, -0.32, 0.12),
+      new THREE.Vector3(side * 0.44, -0.78, 0.22),
+      new THREE.Vector3(side * 0.32, -0.62, 0.42),
+    ]);
+    const armTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.045, 7, false), foamMat);
+    armGroup.add(armTube);
+
+    // Hooked 5-finger hand with pierced hole in the palm
+    const hand = new THREE.Group();
+    hand.position.set(side * 0.32, -0.62, 0.42);
+    const palmRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.032, 7, 14), foamMat);
+    hand.add(palmRing);
+    for (let f = -2; f <= 2; f++) {
+      const finger = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.18, 5), foamMat);
+      finger.position.set(f * 0.042, 0.11, 0.02);
+      finger.rotation.z = -f * 0.18;
+      finger.rotation.x = 0.28;
+      hand.add(finger);
+    }
+    armGroup.add(hand);
+    bodyPivot.add(armGroup);
+    armPivots.push(armGroup);
+  };
+
+  createRopeArm(-1, 0.22, 0);
+  createRopeArm(1, 0.22, 0);
+
+  // EXTRA_ARMS mutation: add 2 more rope-like foam arms!
+  if (hasMut('EXTRA_ARMS')) {
+    createRopeArm(-1, 0.56, -0.08);
+    createRopeArm(1, 0.56, -0.08);
+  }
+
+  // =========================================================================
+  // 5. TWIG-THIN LEGS (ONE WITH BOOT, ONE TORN SHOWING EXPOSED WHITE BONE!)
+  // =========================================================================
+  const leftLeg = new THREE.Group();
+  leftLeg.position.set(-0.22, 0.56, 0);
+  const leftShin = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.44, 8), foamMat);
+  leftShin.position.y = -0.22;
+  const leftBoot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.24), bootMat);
+  leftBoot.position.set(0, -0.48, 0.04);
+  leftLeg.add(leftShin, leftBoot);
+  rigRoot.add(leftLeg);
+
+  const rightLeg = new THREE.Group();
+  rightLeg.position.set(0.22, 0.56, 0);
+  const rightThigh = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.24, 8), foamMat);
+  rightThigh.position.y = -0.12;
+  const exposedBone = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.022, 0.28, 8), boneMat);
+  exposedBone.position.y = -0.36;
+  const boneJoint = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 8), boneMat);
+  boneJoint.position.y = -0.5;
+  rightLeg.add(rightThigh, exposedBone, boneJoint);
+  rigRoot.add(rightLeg);
+
+  // =========================================================================
+  // 6. OPTIONAL WHITELISTED 3D MUTATIONS (WINGS, MANY_LEGS, HORNS, TAIL, SHELL)
+  // =========================================================================
+  const wingPivots: THREE.Mesh[] = [];
+  if (hasMut('WINGS')) {
+    [-1, 1].forEach((side) => {
+      const wing = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.78), foamMat);
+      wing.material.side = THREE.DoubleSide;
+      wing.position.set(side * 0.92, 0.42, -0.24);
+      wing.rotation.y = side * 0.35;
+      upperTorso.add(wing);
+      wingPivots.push(wing);
+    });
+  }
+
+  if (hasMut('MANY_LEGS')) {
+    for (let i = 0; i < 4; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const zOff = (i < 2 ? -0.15 : 0.15);
+      const spLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.015, 0.75, 6), foamMat);
+      spLeg.position.set(side * (0.48 + (i % 2) * 0.1), 0.32, zOff);
+      spLeg.rotation.z = side * 0.58;
+      rigRoot.add(spLeg);
+    }
+  }
+
+  if (hasMut('HORNS')) {
+    [-0.32, 0.32].forEach((hx) => {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.52, 6), crustShellMat);
+      horn.position.set(hx, 0.94, 0);
+      horn.rotation.z = hx < 0 ? 0.32 : -0.32;
+      upperTorso.add(horn);
+    });
+  }
+
+  if (hasMut('TAIL')) {
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.1, -0.22),
+      new THREE.Vector3(0, -0.15, -0.75),
+      new THREE.Vector3(0.18, -0.45, -1.35),
+    ]);
+    const tailMesh = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 10, 0.055, 7, false), foamMat);
+    bodyPivot.add(tailMesh);
+  }
+
+  if (hasMut('SHELL')) {
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), crustShellMat);
+    shell.rotation.x = -Math.PI / 2;
+    shell.position.set(0, 0.25, -0.22);
+    upperTorso.add(shell);
+  }
+
+  // Contact shadow + dripping water particles
   const shadowDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(0.95, 24),
-    new THREE.MeshBasicMaterial({ color: 0x020203, transparent: true, opacity: 0.72, depthWrite: false })
+    new THREE.CircleGeometry(0.85, 22),
+    new THREE.MeshBasicMaterial({ color: 0x020203, transparent: true, opacity: 0.74, depthWrite: false })
   );
   shadowDisc.rotation.x = -Math.PI / 2;
-  shadowDisc.position.y = 0.02;
+  shadowDisc.position.y = 0.018;
   group.add(shadowDisc);
 
-  // DARK INK-SMOKE EDGE PARTICLES
-  const pCount = Math.max(18, particleCount);
-  const pPos = new Float32Array(pCount * 3);
+  const pCount = Math.max(24, particleCount);
+  const dripPos = new Float32Array(pCount * 3);
   for (let i = 0; i < pCount; i++) {
-    pPos[i * 3] = (Math.random() - 0.5) * 1.9;
-    pPos[i * 3 + 1] = 0.25 + Math.random() * (creatureHeight - 0.2);
-    pPos[i * 3 + 2] = (Math.random() - 0.5) * 0.9;
+    dripPos[i * 3] = (Math.random() - 0.5) * 1.4;
+    dripPos[i * 3 + 1] = Math.random() * 1.8;
+    dripPos[i * 3 + 2] = (Math.random() - 0.5) * 0.7;
   }
-  const pGeo = new THREE.BufferGeometry();
-  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-  const pMat = new THREE.PointsMaterial({
-    color: 0x0a0a0c,
-    size: 0.26,
+  const dripGeo = new THREE.BufferGeometry();
+  dripGeo.setAttribute('position', new THREE.BufferAttribute(dripPos, 3));
+  const dripMat = new THREE.PointsMaterial({
+    color: 0x9ca3af,
+    size: 0.055,
     transparent: true,
-    opacity: 0.75,
+    opacity: 0.72,
     depthWrite: false,
   });
-  const smokeCloud = new THREE.Points(pGeo, pMat);
-  group.add(smokeCloud);
+  const drips = new THREE.Points(dripGeo, dripMat);
+  group.add(drips);
+  disposables.push(dripGeo, dripMat);
 
-  // Start grounded in the Observation Alcove behind the glass
+  // Wet trail puddles pool (added to parent scene lazily when walking)
+  const puddleGeo = new THREE.CircleGeometry(0.55, 16);
+  const puddleMat = new THREE.MeshStandardMaterial({
+    color: 0x16181c,
+    roughness: 0.08, // glossy wet floor reflection!
+    metalness: 0.4,
+    transparent: true,
+    opacity: 0.72,
+  });
+  disposables.push(puddleGeo, puddleMat);
+  const puddles: THREE.Mesh[] = [];
+  let puddleTimer = 0;
+
+  // Start behind observation glass
   group.position.set(7.35, 0, -0.5);
 
   let aiState: MonsterAIState = 'dormant';
@@ -276,35 +493,24 @@ export function createMonster3D(
   let scriptedActive = false;
   let savedPos = group.position.clone();
 
-  const mobilityStat = profile?.mobility ?? 65;
-  const detectionStat = profile?.detection ?? 70;
-  const abilities = profile?.abilities ?? [];
-  const hasWinged = abilities.includes('WINGED_TRAVERSAL') || abilities.includes('RAPID_PURSUIT');
-  const hasEchoLoc = abilities.includes('ECHO_LOCATION');
-  const hasOmniVision = abilities.includes('OMNIDIRECTIONAL_VISION');
-
-  const baseSpeed = (1.1 + (mobilityStat / 100) * 1.35) * (hasWinged ? 1.25 : 1.0);
-  const sightRange = (7.0 + (detectionStat / 100) * 6.0) * (hasOmniVision ? 1.25 : 1.0);
-  const hearingBoost = hasEchoLoc ? 1.6 : 1.15; // Sound-based hunting is primary threat
+  const mobilityStat = profile?.mobility ?? 45;
+  const detectionStat = profile?.detection ?? 50;
+  const baseSpeed = (1.05 + (mobilityStat / 100) * 1.45) * (hasMut('WINGS') ? 1.25 : 1.0);
+  const sightRange = hasMut('NO_EYES') ? 2.5 : (6.5 + (detectionStat / 100) * 6.5);
+  const hearingBoost = hasMut('NO_EYES') ? 1.75 : 1.15;
 
   const applyJawOpen = (rawAmt: number) => {
     const a = Math.max(0, Math.min(1, rawAmt));
-    upperGroup.position.y = splitWorldY + a * 0.52;
-    upperGroup.rotation.x = -a * 0.24;
-    upperGroup.rotation.z = a * 0.08;
-    lowerGroup.position.y = splitWorldY - a * 0.58;
-    lowerGroup.rotation.x = a * 0.32;
-
-    upperMat.uniforms.uJawTear.value = a;
-    lowerMat.uniforms.uJawTear.value = a;
+    upperTorso.position.y = 0.52 + a * 0.34;
+    upperTorso.rotation.x = -a * 0.25;
+    lowerJaw.position.y = 0.52 - a * 0.36;
+    lowerJaw.rotation.x = a * 0.35;
 
     if (a < 0.02) {
-      mouthCavity.scale.set(0.001, 0.001, 0.001);
+      mouthCavity.scale.set(0.01, 0.01, 0.01);
     } else {
-      // At 1.0 the gaping mouth exceeds the original head width!
-      const sx = 0.35 + a * 1.18;
-      const sy = 0.22 + a * 1.12;
-      mouthCavity.scale.set(sx, sy, 0.65 + a * 0.65);
+      const wScale = hasMut('BIG_MOUTH') ? 1.55 : 1.28;
+      mouthCavity.scale.set(0.45 + a * wScale, 0.3 + a * 1.15, 0.65 + a * 0.65);
     }
   };
 
@@ -351,24 +557,36 @@ export function createMonster3D(
         if (pos) group.position.copy(pos);
         if (lookTarget) group.lookAt(lookTarget.x, group.position.y, lookTarget.z);
         applyJawOpen(jawOpen);
-        eyeLight.intensity = 12 + jawOpen * 14;
+        eyeLight.intensity = 14 + jawOpen * 16;
       } else {
-        eyeLight.intensity = 5.5;
+        eyeLight.intensity = 6.0;
       }
     },
     update(dt, elapsed, playerPos, playerNoiseRadius, isDistracted, airlockUnlocked, coreUnlocked) {
-      upperMat.uniforms.uTime.value = elapsed;
-      lowerMat.uniforms.uTime.value = elapsed;
-      smokeCloud.rotation.y += dt * 0.42;
+      // Animate falling water drips from the soaked foam
+      const posAttr = dripGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pCount; i++) {
+        let y = posAttr.getY(i) - dt * (1.2 + (i % 5) * 0.18);
+        if (y < 0.04) y = 1.65;
+        posAttr.setY(i, y);
+      }
+      posAttr.needsUpdate = true;
+
+      // Animate wet wing flapping & dragging arms
+      wingPivots.forEach((w, idx) => {
+        w.rotation.y = (idx === 0 ? -1 : 1) * (0.35 + Math.sin(elapsed * 5.2) * 0.25);
+      });
+      armPivots.forEach((a, idx) => {
+        a.rotation.x = Math.sin(elapsed * 2.2 + idx * 1.4) * 0.16;
+      });
 
       if (scriptedActive) {
         return { distanceToPlayer: group.position.distanceTo(playerPos), hasLineOfSight: true, caughtPlayer: false };
       }
 
-      // Idle breathing & slight eerie head tilt
-      const breathe = 1.0 + Math.sin(elapsed * 2.1) * 0.03;
-      rigRoot.scale.set(1, breathe, 1);
-      upperGroup.rotation.z = Math.sin(elapsed * 0.85) * 0.055;
+      // Compress / swell wet sponge breathing
+      const swell = 1.0 + Math.sin(elapsed * 2.0) * 0.045;
+      rigRoot.scale.set(1 / Math.sqrt(swell), swell, 1 / Math.sqrt(swell));
       group.lookAt(playerPos.x, 0, playerPos.z);
 
       if (aiState === 'dormant') {
@@ -420,23 +638,30 @@ export function createMonster3D(
       if (dir.length() > 0.25) {
         dir.normalize();
         group.position.addScaledVector(dir, moveSpeed * dt);
+
+        // Leave glossy wet puddles trail behind The Soaker
+        puddleTimer -= dt;
+        if (puddleTimer <= 0 && group.parent) {
+          puddleTimer = hasMut('TAIL') ? 1.4 : 2.6;
+          const p = new THREE.Mesh(puddleGeo, puddleMat);
+          p.rotation.x = -Math.PI / 2;
+          p.position.set(group.position.x, 0.016, group.position.z);
+          p.scale.setScalar(0.75 + Math.random() * 0.65);
+          group.parent.add(p);
+          puddles.push(p);
+          if (puddles.length > 14) {
+            const old = puddles.shift();
+            if (old && old.parent) old.parent.remove(old);
+          }
+        }
       }
 
       const caughtPlayer = aiState === 'chasing' && dist < 1.4;
       return { distanceToPlayer: dist, hasLineOfSight: hasLOS, caughtPlayer };
     },
     dispose() {
-      texture.dispose();
-      upperMat.dispose();
-      lowerMat.dispose();
-      upperMesh.geometry.dispose();
-      lowerMesh.geometry.dispose();
-      eyeMat.dispose();
-      throatMat.dispose();
-      toothGeo.dispose();
-      toothMat.dispose();
-      pGeo.dispose();
-      pMat.dispose();
+      puddles.forEach((p) => p.parent?.remove(p));
+      disposables.forEach((d) => d.dispose());
     },
   };
 }

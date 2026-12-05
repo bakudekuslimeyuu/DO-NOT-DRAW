@@ -5,8 +5,8 @@ import { soundEngine } from '../audio/soundEngine';
 
 const BREACH_ECHO_LINES = [
   'Oh.',
-  "That wasn't supposed to happen.",
-  'Interesting.',
+  'It was hungry.',
+  'You gave it new features. It will use them.',
   'You should probably start running.',
 ];
 
@@ -45,7 +45,7 @@ export const MonsterReveal: React.FC = () => {
     soundEngine.playDoorCreak();
     addDialogue(
       'ECHO',
-      `${monster.name} has breached containment. Its ${monster.visibleFeatures[0] || 'form'} is already adapting to LAB-09.`
+      `${monster.name} absorbed your drawing. Listen for muffled silence—it soaks up sound as it approaches.`
     );
     setPhase('PLAYING');
   };
@@ -138,18 +138,18 @@ export const MonsterReveal: React.FC = () => {
         <div>
           {breachStage === 'REPORT' ? (
             <>
-              <div style={{ fontSize: 11, color: '#38bdf8', letterSpacing: '0.22em' }}>
-                ENTITY IDENTIFIED // {monster.classification}
+              <div style={{ fontSize: 11, color: '#ef4444', letterSpacing: '0.22em' }}>
+                SUBJECT DRAWING ABSORBED // ENTITY MUTATION: IN PROGRESS
               </div>
-              <h2 className="font-display" style={{ fontSize: 44, color: '#f4f4f5', margin: '4px 0 10px' }}>
+              <h2 className="font-display" style={{ fontSize: 40, color: '#f4f4f5', margin: '4px 0 10px' }}>
                 {monster.name}
               </h2>
-              <p style={{ fontSize: 12, color: '#a1a1aa', lineHeight: 1.55, marginBottom: 16 }}>
+              <p style={{ fontSize: 12, color: '#a1a1aa', lineHeight: 1.55, marginBottom: 14 }}>
                 {monster.description}
               </p>
 
               {/* Stats Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
                 {[
                   { label: 'DETECTION', value: monster.detection },
                   { label: 'AGGRESSION', value: monster.aggression },
@@ -165,20 +165,23 @@ export const MonsterReveal: React.FC = () => {
                       <span style={{ color: '#f4f4f5', fontWeight: 700 }}>{stat.value}</span>
                     </div>
                     <div style={{ height: 4, background: '#18181b' }}>
-                      <div style={{ width: `${stat.value}%`, height: '100%', background: '#38bdf8' }} />
+                      <div style={{ width: `${stat.value}%`, height: '100%', background: '#e4e4e7' }} />
                     </div>
                   </div>
                 ))}
               </div>
 
-              <div style={{ fontSize: 11, color: '#7dd3fc', marginBottom: 6 }}>
-                OBSERVED FEATURES: {monster.visibleFeatures.join(' • ')}
+              <div style={{ fontSize: 11, color: '#e4e4e7', marginBottom: 6 }}>
+                ABSORBED MUTATIONS:{' '}
+                {monster.mutations && monster.mutations.length > 0
+                  ? monster.mutations.map((m) => m.label).join(' • ')
+                  : 'NONE (BASE SOAKER — OFFLINE SAMPLE)'}
               </div>
               <div style={{ fontSize: 11, color: '#fca5a5', marginBottom: 12 }}>
-                ABILITIES: {monster.abilities.join(' // ')}
+                WEAKNESS: HEAT / DEHYDRATION & SALT
               </div>
-              <div style={{ fontSize: 12, color: '#f59e0b', fontWeight: 700 }}>
-                CONTAINMENT STATUS: UNSTABLE...
+              <div style={{ fontSize: 12, color: '#ef4444', fontWeight: 700 }}>
+                INK SINKING INTO FOAM... CONTAINMENT FAILING...
               </div>
             </>
           ) : (

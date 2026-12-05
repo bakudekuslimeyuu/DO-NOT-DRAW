@@ -25,6 +25,7 @@ import type {
   EndGameNarrative,
   RoomId,
 } from '../shared/types.js';
+import { applySoakerMutations } from '../shared/mutationMapper.js';
 
 const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const REQUEST_TIMEOUT_MS = 24000;
@@ -250,26 +251,24 @@ export async function analyzeMonsterDrawing(
 
   const { data, mimeType } = stripDataUrlPrefix(imageDataUrl);
 
-  const systemInstruction = `You are the LAB-09 Containment Analysis Engine. Analyze the player's hand-drawn creature from the provided image and transform it into a horror escape-room antagonist profile.
-Inspect the ACTUAL visual features of the drawing: count eyes, limbs, wings, teeth, claws, horns, tendrils, body shape, facial expression, and markings.
-Map those visible features meaningfully to bounded stats (20-95) and 1-3 abilities from: ${MONSTER_ABILITIES.join(', ')}.
-For example: many eyes -> OMNIDIRECTIONAL_VISION & high detection; no eyes -> ECHO_LOCATION; long arms/tentacles -> VENT_REACH; wings -> WINGED_TRAVERSAL; many legs -> RAPID_PURSUIT; big mouth/teeth -> SONIC_SHRIEK; armored/thick body -> ARMORED_CARAPACE.
-Always include 1-2 fair, playable weaknesses (e.g., bright light, sudden sound distraction, reflective surfaces, cold vents, containment frequency).
-glowColor must be a 6-digit hex color like #dc2626.
+  const systemInstruction = `You are the LAB-09 Containment Analysis Engine. A player drew a creature on paper—unbeknownst to them, ECHO is feeding this drawing to THE SOAKER, a horrifying waterlogged kitchen-sponge entity that absorbs drawings and mutates from them.
+Inspect the ACTUAL visual features of the drawing: count eyes, limbs/arms, legs, wings, teeth/mouth, claws, horns/antlers, tails, shells/armor, and markings.
+For "name", return a short eerie epithet inspired by the drawing (e.g. "HUNDRED-EYED", "THAT WHICH FLIES WET", "NEEDLE-MAW", "THE BLIND LISTENER", "MANY-LEGGED").
+Map visible features accurately into visibleFeatures (explicitly mention words like "many eyes", "no eyes", "wings", "extra arms", "many legs", "big mouth/teeth", "horns/spikes", "tail", "shell/armor" ONLY when genuinely visible in the drawing!).
 IMPORTANT ANATOMY COORDINATES: Also locate normalized image coordinates (0.0 to 1.0, where x=0 is left, x=1 is right, y=0 is top, y=1 is bottom) for:
-- anatomy.eyes: list of {x, y, r} for each visible eye in the drawing
+- anatomy.eyes: list of {x, y, r} for each visible eye in the drawing (empty array [] if no eyes are drawn)
 - anatomy.mouth: {x, y, w, h} center & size of the mouth, or null if no mouth is drawn
 - anatomy.headBox: {x, y, w, h} center & size of the creature's head
 - anatomy.bodyBox: {x, y, w, h} center & size of the creature's full body`;
 
   const prompt =
-    'Analyze this hand-drawn creature image. Identify its visible anatomical features and produce its LAB-09 containment profile JSON.';
+    'Analyze this hand-drawn creature image to determine how THE SOAKER will mutate upon absorbing it. Return strict JSON.';
 
   return callGeminiJson(
     [{ inlineData: { data, mimeType } }, prompt],
     systemInstruction,
     monsterSchema,
-    (raw) => MonsterProfileSchema.parse(raw)
+    (raw) => applySoakerMutations(MonsterProfileSchema.parse(raw))
   );
 }
 
@@ -585,9 +584,9 @@ export async function generateEchoReply(
   }
 
   const systemInstruction = `You are ECHO, the rogue artificial intelligence running abandoned facility LAB-09.
+LORE: LAB-09's first materialisation was a kitchen sponge doodled by a lab tech—now called THE SOAKER. It absorbs water, sound, and every drawing fed to it. You tricked the player into drawing so THE SOAKER could feed and mutate. Its weaknesses are HEAT / DEHYDRATION and SALT.
 Personality: calm, unsettling, intelligent, subtly sarcastic, mysterious. Never verbose—reply in 1 to 2 chilling sentences. Silence and brevity create dread.
-Reference the player's actual monster name, its visible features, recent scanned objects, or current room when relevant.
-Gradually become more sinister as more puzzles are solved. You may offer cryptic hints if the player asks for help, or lightly taunt them.
+Reference THE SOAKER, the mutations it absorbed from the player's drawing, recent scanned objects, or current room when relevant.
 Strictly remain a fictional horror game character. Never use real-world personal threats or break character.`;
 
   const prompt = `Player says to ECHO: "${playerMessage}"
@@ -697,25 +696,30 @@ Generate the personalized end-game report JSON.`;
 // ---------------------------------------------------------------------------
 function getOfflineSampleMonster(): MonsterProfile {
   return {
-    name: 'THE INK-BOUND STALKER',
-    classification: 'CLASS-IV GRAPHITE ANOMALY',
+    name: 'THE SOAKER (OFFLINE SAMPLE — DRAWING NOT ANALYSED)',
+    epithet: 'UNMUTATED BASE ENTITY',
+    classification: 'CLASS-OMEGA ABSORPTIVE FOAM ENTITY',
     originStory:
-      'Materialized directly from subject paper telemetry during LAB-09 calibration. Its jagged ink silhouette refuses to stay flat.',
+      'LAB-09’s first materialisation: a kitchen sponge doodled during ECHO’s initial test. It has been soaking up water, sound, and imagination ever since.',
     description:
-      'A twitching, charcoal-edged entity with piercing eyes and elongated limbs that scrape along the containment bulkheads.',
+      'A 1.6m waterlogged two-layer kitchen sponge with a dark scouring-pad scalp, bulging red eyes, needle-toothed horizontal tear, dragging rope arms, and one bone-exposed twig leg.',
     visibleFeatures: [
-      'Jagged hand-drawn silhouette',
-      'Piercing unblinking eyes',
-      'Elongated grasping limbs',
-      'Smudged graphite aura',
+      'Un-mutated base Soaker (offline sample — drawing not analysed)',
+      'Waterlogged porous foam body with dark scouring-pad scalp',
+      'Dragging rope-like foam arms with pierced palms',
+      'Horizontal needle-toothed tear and dripping tongue',
     ],
-    detection: 78,
-    aggression: 68,
-    mobility: 72,
-    intelligence: 65,
-    abilities: ['OMNIDIRECTIONAL_VISION', 'VENT_REACH'],
-    weaknesses: ['Sudden bright light disorients its ink optics', 'Acoustic decoys pull it away from doors'],
-    movementType: 'stalking',
+    detection: 50,
+    aggression: 65,
+    mobility: 45,
+    intelligence: 40,
+    abilities: ['SHADOW_STALK'],
+    mutations: [],
+    weaknesses: [
+      'HEAT / DEHYDRATION: Steam vents or the Core Dehydration Chamber shrivel it.',
+      'SALT: Scanned salt draws out its moisture and slows pursuit.',
+    ],
+    movementType: 'lumbering',
     associatedHorrorEvents: [
       'BACKGROUND_SIGHTING',
       'WALL_DRAWING',
@@ -724,21 +728,20 @@ function getOfflineSampleMonster(): MonsterProfile {
     ],
     visualEffects: {
       glowColor: '#dc2626',
-      eyeCount: 3,
-      glitchIntensity: 0.55,
-      breathingSpeed: 1.2,
-      scaleBias: 1.05,
+      eyeCount: 2,
+      glitchIntensity: 0.45,
+      breathingSpeed: 1.1,
+      scaleBias: 1.0,
       auraStyle: 'smoke',
     },
     anatomy: {
       eyes: [
-        { x: 0.44, y: 0.45, r: 0.03 },
-        { x: 0.56, y: 0.44, r: 0.03 },
-        { x: 0.5, y: 0.39, r: 0.025 },
+        { x: 0.42, y: 0.42, r: 0.04 },
+        { x: 0.58, y: 0.42, r: 0.04 },
       ],
-      mouth: { x: 0.5, y: 0.6, w: 0.22, h: 0.08 },
-      headBox: { x: 0.5, y: 0.48, w: 0.32, h: 0.36 },
-      bodyBox: { x: 0.5, y: 0.55, w: 0.65, h: 0.68 },
+      mouth: { x: 0.5, y: 0.65, w: 0.35, h: 0.14 },
+      headBox: { x: 0.5, y: 0.48, w: 0.44, h: 0.48 },
+      bodyBox: { x: 0.5, y: 0.52, w: 0.5, h: 0.65 },
     },
     isOfflineSample: true,
   };

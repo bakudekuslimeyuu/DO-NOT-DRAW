@@ -98,17 +98,38 @@ export interface MonsterAnatomy {
   bodyBox: NormalizedBox;
 }
 
+export type SoakerMutationId =
+  | 'EXTRA_EYES'
+  | 'NO_EYES'
+  | 'EXTRA_ARMS'
+  | 'WINGS'
+  | 'MANY_LEGS'
+  | 'BIG_MOUTH'
+  | 'HORNS'
+  | 'TAIL'
+  | 'SHELL'
+  | 'PATTERN';
+
+export interface SoakerMutationSpec {
+  id: SoakerMutationId;
+  count: number;
+  label: string;
+  effectSummary: string;
+}
+
 export interface MonsterProfile {
-  name: string;
+  name: string; // "THE SOAKER — <EPITHET>"
+  epithet?: string;
   classification: string;
   originStory: string;
   description: string;
   visibleFeatures: string[];
-  detection: number; // 15 - 95
-  aggression: number; // 15 - 95
-  mobility: number; // 15 - 95
-  intelligence: number; // 15 - 95
+  detection: number; // 0 - 100 (base 50 + mutations)
+  aggression: number; // 0 - 100 (base 65 + mutations)
+  mobility: number; // 0 - 100 (base 45 + mutations)
+  intelligence: number; // 0 - 100 (base 40 + mutations)
   abilities: MonsterAbilityId[];
+  mutations?: SoakerMutationSpec[];
   weaknesses: string[];
   movementType: 'stalking' | 'scuttling' | 'gliding' | 'teleporting' | 'lumbering';
   associatedHorrorEvents: HorrorEventType[];
