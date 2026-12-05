@@ -462,26 +462,75 @@ class HorrorSoundEngine {
     return null;
   }
 
-  public speakEcho(text: string) {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    if (this.settings.voiceVolume <= 0.01 || this.settings.masterVolume <= 0.01) return;
+  private echoQueue: { text: string; show?: (text: string) => void; done?: () => void }[] = [];
+  private activeEcho: SpeechSynthesisUtterance | null = null;
 
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
+  public speakEcho(text: string, show?: (text: string) => void, done?: () => void) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) ||
+        this.settings.voiceVolume <= 0.01 || this.settings.masterVolume <= 0.01) {
+      show?.(text);
+      done?.();
+      return;
+    }
+
+    const chunks = text.trim().match(/\S.{0,88}(?=\s|$)|\S+/gu) ?? [];
+    if (!chunks.length) {
+      done?.();
+      return;
+    }
+    this.echoQueue.push(...chunks.map((chunk, index) => ({
+      text: chunk,
+      show,
+      done: index === chunks.length - 1 ? done : undefined,
+    })));
+    this.playNextEcho();
+  }
+
+  private playNextEcho() {
+    if (this.activeEcho) return;
+    const chunk = this.echoQueue.shift();
+    if (!chunk) return;
+
+    let shown = false;
+    const show = () => {
+      if (shown) return;
+      shown = true;
+      chunk.show?.(chunk.text);
+    };
+
+    const play = (usePreferredVoice: boolean) => {
+      const utter = new SpeechSynthesisUtterance(chunk.text);
       // Warm, natural, pleasant female speaking cadence (not deep/robotic)
       utter.rate = 0.96;
       utter.pitch = 1.08;
       utter.volume = Math.min(1, this.settings.voiceVolume * this.settings.masterVolume);
 
-      const voice = this.cachedFemaleVoice || this.pickFemaleVoice();
+      const voice = usePreferredVoice ? this.cachedFemaleVoice || this.pickFemaleVoice() : null;
       if (voice) {
         utter.voice = voice;
       }
-      window.speechSynthesis.speak(utter);
-    } catch {
-      // Speech synthesis optional fallback
-    }
+      const finish = (retry: boolean) => {
+        if (this.activeEcho !== utter) return;
+        this.activeEcho = null;
+        if (retry && voice) {
+          play(false);
+          return;
+        }
+        show();
+        chunk.done?.();
+        this.playNextEcho();
+      };
+      utter.onstart = show;
+      utter.onend = () => finish(false);
+      utter.onerror = (event) => finish(event.error !== 'not-allowed');
+      this.activeEcho = utter;
+      try {
+        window.speechSynthesis.speak(utter);
+      } catch {
+        finish(true);
+      }
+    };
+    play(true);
   }
 }
 

@@ -19,6 +19,7 @@ export const MonsterReveal: React.FC = () => {
 
   const [breachStage, setBreachStage] = useState<'REPORT' | 'BREACH'>('REPORT');
   const [echoIdx, setEchoIdx] = useState(0);
+  const [echoFinished, setEchoFinished] = useState(false);
 
   useEffect(() => {
     const t1 = setTimeout(() => {
@@ -28,8 +29,9 @@ export const MonsterReveal: React.FC = () => {
 
     const lineTimers = BREACH_ECHO_LINES.map((line, idx) =>
       setTimeout(() => {
-        setEchoIdx(idx + 1);
-        soundEngine.speakEcho(line);
+        soundEngine.speakEcho(line, () => setEchoIdx(idx + 1), () => {
+          if (idx === BREACH_ECHO_LINES.length - 1) setEchoFinished(true);
+        });
       }, 4500 + idx * 1450)
     );
 
@@ -229,6 +231,7 @@ export const MonsterReveal: React.FC = () => {
                 className="lab-btn lab-btn-danger"
                 style={{ width: '100%', padding: '14px 20px', fontSize: 15, fontWeight: 700 }}
                 onClick={enterEscapeRoom}
+                disabled={!echoFinished}
               >
                 ENTER CONTAINMENT CHAMBER <ArrowRight size={16} />
               </button>

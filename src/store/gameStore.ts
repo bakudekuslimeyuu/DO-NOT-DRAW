@@ -285,10 +285,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     };
     set((state) => ({
       dialogueHistory: [...state.dialogueHistory.slice(-30), entry],
-      latestSubtitle: speaker === 'ECHO' ? text : state.latestSubtitle,
     }));
     if (speaker === 'ECHO') {
-      soundEngine.speakEcho(text);
+      soundEngine.speakEcho(text, (latestSubtitle) => set({ latestSubtitle }));
     }
   },
 

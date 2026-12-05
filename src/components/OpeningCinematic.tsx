@@ -24,6 +24,7 @@ export const OpeningCinematic: React.FC = () => {
 
   const [bootIndex, setBootIndex] = useState(0);
   const [lineIndex, setLineIndex] = useState(-1);
+  const [finished, setFinished] = useState(false);
 
   useEffect(() => {
     soundEngine.startAmbient();
@@ -41,16 +42,15 @@ export const OpeningCinematic: React.FC = () => {
     ECHO_LINES.forEach((line, idx) => {
       timers.push(
         setTimeout(() => {
-          setLineIndex(idx);
-          soundEngine.speakEcho(line);
+          soundEngine.speakEcho(line, () => setLineIndex(idx), () => {
+            if (idx === ECHO_LINES.length - 1) setFinished(true);
+          });
         }, 3100 + idx * 2700)
       );
     });
 
     return () => timers.forEach(clearTimeout);
   }, []);
-
-  const finished = lineIndex >= ECHO_LINES.length - 1;
 
   const proceedToDraw = () => {
     soundEngine.playClick();
