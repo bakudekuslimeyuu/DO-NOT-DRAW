@@ -221,7 +221,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
         width: 20,
         height: 36,
         description:
-          'Enter the code to open the hatch on the east wall. Be ready to run.',
+          'Enter the three-digit code from the Logic Terminal to open the hatch and escape.',
         accent: 'red',
       },
       {

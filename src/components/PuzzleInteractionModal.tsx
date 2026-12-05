@@ -79,9 +79,14 @@ export const PuzzleInteractionModal: React.FC<PuzzleInteractionModalProps> = ({ 
           {hotspot.id === 'echo_core_terminal' && hasCode && <p>Exit code: <strong>{MISSIONS.exitCode}</strong></p>}
         </div>
         {hotspot.id === 'final_exit_airlock' && (
-          hasCode ? (
+          <>
+            {!hasCode && <p>Solve the pattern at the Logic Terminal first to get the code.</p>}
             <form style={{ display: 'flex', gap: 8 }} onSubmit={(event) => {
               event.preventDefault();
+              if (!hasCode) {
+                setFeedback('Solve the pattern at the Logic Terminal first.');
+                return;
+              }
               if (code.trim() !== MISSIONS.exitCode) {
                 setFeedback('Incorrect code. Use the number from the Logic Terminal.');
                 return;
@@ -91,13 +96,15 @@ export const PuzzleInteractionModal: React.FC<PuzzleInteractionModalProps> = ({ 
                 setFeedback(result.message);
                 return;
               }
+              act({ type: 'END_GAME', ending: 'ESCAPE' });
               onClose();
             }}>
-              <input className="lab-input" aria-label="Exit code" inputMode="numeric" maxLength={3}
-                value={code} onChange={(event) => setCode(event.target.value)} />
+              <input className="lab-input" aria-label="Exit code" inputMode="numeric" maxLength={3} autoFocus
+                placeholder="3-digit code" value={code}
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} />
               <button className="lab-btn lab-btn-primary" type="submit">Unlock exit</button>
             </form>
-          ) : <p>Solve the pattern at the Logic Terminal to get the code.</p>
+          </>
         )}
         {feedback && <p role="status">{feedback}</p>}
       </section>

@@ -569,10 +569,12 @@ export function buildLab09Level(
   exitGroup.add(exitFrame, exitDoor);
   exitGroup.position.set(6.78, 1.75, -33.0);
   scene.add(exitGroup);
-  const keypad = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.65, 0.2), steelMat);
-  keypad.position.set(-3.8, 1.5, -30.3);
-  scene.add(keypad);
-  registerHotspot(keypad, 'imagination_core', 'final_exit_airlock');
+  const keypad = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.32), steelMat);
+  keypad.position.set(-0.33, -0.22, 1.02);
+  const keypadLight = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.08, 0.2), redLampMat);
+  keypadLight.position.set(-0.41, -0.11, 1.02);
+  exitGroup.add(keypad, keypadLight);
+  registerHotspot(exitGroup, 'imagination_core', 'final_exit_airlock', new THREE.Vector3(6.4, 1.55, -33));
 
   const shelterMarker = new THREE.MeshBasicMaterial({ color: 0x67e8f9 });
   disposables.push(shelterMarker);

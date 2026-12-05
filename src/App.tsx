@@ -6,7 +6,6 @@ import { OpeningCinematic } from './components/OpeningCinematic';
 import { MonsterDrawPhase } from './components/MonsterDrawPhase';
 import { MonsterReveal } from './components/MonsterReveal';
 import { GameSession } from './components/GameSession';
-import { EndGameReport } from './components/EndGameReport';
 import { JumpscareOverlay } from './components/JumpscareOverlay';
 import { EndingCutscene } from './components/EndingCutscene';
 
@@ -30,6 +29,7 @@ export const App: React.FC = () => {
 
   const endingVideo = endingType ? ENDING_VIDEOS[endingType] : undefined;
   const showCutscene = phase === 'ENDING' && !!endingVideo && !cutsceneDone;
+  const missionFailed = endingType === 'ASSIMILATION';
 
   useEffect(() => {
     void fetchServerHealth().then(setServerHealth);
@@ -43,14 +43,16 @@ export const App: React.FC = () => {
       {phase === 'MONSTER_REVEAL' && <MonsterReveal />}
       {phase === 'PLAYING' && <GameSession />}
       {showCutscene && <EndingCutscene src={endingVideo!} onFinished={() => setCutsceneDone(true)} />}
-      {phase === 'ENDING' && !showCutscene && (endingType === 'ESCAPE' ? (
+      {phase === 'ENDING' && !showCutscene && (
         <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#050507' }}>
           <section className="lab-panel" style={{ padding: 24, textAlign: 'center' }}>
-            <h1>You escaped LAB-09</h1>
+            <h1 style={{ color: missionFailed ? '#f87171' : '#86efac' }}>
+              {missionFailed ? 'Mission Failed' : 'Mission Successful'}
+            </h1>
             <button className="lab-btn lab-btn-primary" onClick={resetToTitle}>Return to title</button>
           </section>
         </main>
-      ) : <EndGameReport />)}
+      )}
 
       {/* Persistent Analog Horror Overlays */}
       <JumpscareOverlay />
