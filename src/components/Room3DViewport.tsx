@@ -126,6 +126,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
 
   const [hoveredHotspot, setHoveredHotspot] = useState<RoomHotspot | null>(null);
   const [pointerLocked, setPointerLocked] = useState(false);
+  const [dangerPrompt, setDangerPrompt] = useState('');
   const [titleCardPhase, setTitleCardPhase] = useState<'SHOW' | 'FADE' | 'DONE'>('SHOW');
   const [scareOverlay, setScareOverlay] = useState({
     fadeBlack: 0,
@@ -290,6 +291,12 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
     let lastHudSync = 0;
     let lastMonsterCue = 0;
     let lastOverlayPush = 0;
+    let hitGrace = 0;
+    let nextSearch = 26 + Math.random() * 12;
+    let generatorAmbushPlayed = false;
+    let encounter: { kind: 'ambush' | 'search'; remaining: number; x: number; z: number } | null = null;
+    let escapeTime: number | null = null;
+    const lose = () => useGameStore.getState().executeGameAction({ type: 'END_GAME', ending: 'ASSIMILATION' });
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape') {
@@ -301,7 +308,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
       }
       if (uiBlockingRef.current) return;
       keys[e.code] = true;
-      if (e.code === 'KeyC') {
+      if (e.code === 'KeyC' && !e.repeat) {
         isCrouching = !isCrouching;
       }
       if (e.code === 'KeyF') {
@@ -400,7 +407,8 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
       const state = useGameStore.getState();
 
       // Check if a 3D Scare Sequence was queued by Horror Director / Demo Mode / AI
-      if (state.pendingScare && !scareDirector.isActive()) {
+      if (state.pendingScare && !scareDirector.isActive() && !uiBlockingRef.current &&
+          !encounter && escapeTime === null && !state.completedPuzzles.includes(MISSIONS.exit)) {
         const req = state.pendingScare;
         state.consumePendingScare();
         scareDirector.start(req.sequence, {
@@ -414,8 +422,9 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
             setScareOverlay({ fadeBlack: 0, staticBurst: 0, windowCrackAlpha: 0 });
             if (req.sequence === 'MAIN_LUNGE' || req.sequence === 'BEHIND_YOU') {
               useGameStore.getState().addDialogue('ECHO', 'It remembers who drew it.');
-              if (applyDamage) {
-                // One catch = one heart (HUD hearts: >66 / >33 / >0), so the 3rd catch ends the run.
+              // Damage only after the generator is restored; one catch = one heart (HUD hearts: >66 / >33 / >0),
+              // so the 3rd catch ends the run.
+              if (applyDamage && state.completedPuzzles.includes(MISSIONS.generator)) {
                 useGameStore.getState().executeGameAction({ type: 'REDUCE_STABILITY', value: 34 });
               }
             }
@@ -537,6 +546,73 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
         state.syncRoomFromPosition(physicalRoom);
       }
 
+      if (!uiBlockingRef.current && !scare.active && monster3d && state.phase === 'PLAYING') {
+        hitGrace = Math.max(0, hitGrace - dt);
+        const hatchUnlocked = state.completedPuzzles.includes(MISSIONS.exit);
+        if (hatchUnlocked) {
+          if (escapeTime === null) {
+            encounter = null;
+            escapeTime = 12;
+            isCrouching = false;
+            hitGrace = 1.2;
+            monster3d.group.position.set(-5.2, 0, -29);
+            soundEngine.playBreachAlarm();
+          }
+          escapeTime -= dt;
+          if (Math.hypot(camera.position.x - 6.0, camera.position.z + 33) < 1.15) {
+            state.executeGameAction({ type: 'END_GAME', ending: 'ESCAPE' });
+            return;
+          }
+          if (escapeTime <= 0) {
+            lose();
+            return;
+          }
+          setDangerPrompt(`Run to the east hatch · ${Math.ceil(escapeTime)}s`);
+        } else if (encounter || (corridorLit && physicalRoom === 'observation_corridor')) {
+          if (!encounter) {
+            nextSearch -= dt;
+            if (!generatorAmbushPlayed || nextSearch <= 0) {
+              encounter = {
+                kind: generatorAmbushPlayed ? 'search' : 'ambush',
+                remaining: 3,
+                x: camera.position.x,
+                z: camera.position.z,
+              };
+              generatorAmbushPlayed = true;
+              soundEngine.playKnock();
+              if (encounter.kind === 'ambush' && state.settings.flashingEffects && !state.settings.reducedMotion) {
+                setScareOverlay({ fadeBlack: 0, staticBurst: 0.5, windowCrackAlpha: 0 });
+              }
+            }
+          }
+          if (encounter) {
+            encounter.remaining -= dt;
+            const moved = Math.hypot(camera.position.x - encounter.x, camera.position.z - encounter.z);
+            const hidden = isCrouching && noiseNorm === 0 && !railTargetRef.current;
+            const avoided = hidden || (encounter.kind === 'ambush' && moved > 2.5);
+            if (encounter.remaining > 0) {
+              const instruction = encounter.kind === 'ambush' ? 'Scraping nearby! C to hide or run' : 'It’s searching! Press C and stay still';
+              setDangerPrompt(`${hidden ? 'Hidden · stay still' : instruction} · ${Math.ceil(encounter.remaining)}s`);
+            } else {
+              const kind = encounter.kind;
+              encounter = null;
+              nextSearch = 26 + Math.random() * 12;
+              hitGrace = 4;
+              setDangerPrompt('');
+              setScareOverlay({ fadeBlack: 0, staticBurst: 0, windowCrackAlpha: 0 });
+              if (avoided) state.showBanner('IT PASSED', 'Keep moving.', 'info');
+              else if (kind === 'search') {
+                lose();
+                return;
+              } else {
+                soundEngine.playJumpscare();
+                state.executeGameAction({ type: 'REDUCE_STABILITY', value: 26 });
+              }
+            }
+          }
+        }
+      }
+
       // Update Level
       level.update(dt, elapsed, {
         airlockUnlocked,
@@ -567,14 +643,14 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
             mPos.y = Math.max(0, camera.position.y - 1.55);
             monster3d.setScriptedPose(true, mPos, camera.position, scare.jawOpen);
           }
-        } else {
+        } else if (!uiBlockingRef.current && !encounter) {
           const aiRes = monster3d.update(
             dt,
             elapsed,
             camera.position,
             noiseRadius,
             Date.now() < state.monsterDistractedUntil,
-            airlockUnlocked,
+            corridorLit,
             coreUnlocked
           );
 
@@ -594,8 +670,18 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
             );
           }
 
-          if (aiRes.caughtPlayer) {
-            state.queue3DScare('MAIN_LUNGE', false);
+          if (aiRes.caughtPlayer && hitGrace <= 0) {
+            if (escapeTime !== null) {
+              lose();
+              return;
+            }
+            hitGrace = 4;
+            soundEngine.playJumpscare();
+            const away = camera.position.clone().sub(monster3d.group.position);
+            away.y = 0;
+            if (away.lengthSq() > 0.001) velocity.copy(away.normalize().multiplyScalar(12));
+            state.executeGameAction({ type: 'REDUCE_STABILITY', value: 26 });
+            state.showBanner('THE SOAKER GRABBED YOU', 'Run while you have an opening.', 'danger');
           }
         }
       }
@@ -726,6 +812,14 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
         </div>
       )}
 
+      {dangerPrompt && !uiBlocking && (
+        <div role="status" className="lab-panel" style={{
+          position: 'fixed', top: '24%', left: '50%', transform: 'translateX(-50%)',
+          zIndex: 46, padding: '12px 18px', textAlign: 'center', color: '#fecaca', pointerEvents: 'none',
+        }}>
+          {dangerPrompt}
+        </div>
+      )}
       {/* 3D Jumpscare Blackout & Static Burst Overlay */}
       {scareOverlay.fadeBlack > 0.01 && (
         <div

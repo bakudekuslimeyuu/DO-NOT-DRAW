@@ -25,6 +25,7 @@ export const RAIL_VIEWPOINTS: RailViewpoint[] = [
   { id: 'vp_corridor_breaker', label: 'Backup Generator', room: 'observation_corridor', pos: [-0.4, 1.65, -11.5], yaw: Math.PI / 2, pitch: 0 },
   { id: 'vp_corridor_lockers', label: 'Storage Lockers', room: 'observation_corridor', pos: [0, 1.65, -15.5], yaw: -Math.PI / 2, pitch: 0 },
   { id: 'vp_core_center', label: 'Imagination Core', room: 'imagination_core', pos: [0, 1.7, -28.5], yaw: 0, pitch: 0 },
+  { id: 'vp_exit', label: 'Escape Hatch', room: 'imagination_core', pos: [5.8, 1.65, -33], yaw: -Math.PI / 2, pitch: 0 },
 ];
 
 export interface BuiltLevel {
@@ -556,7 +557,10 @@ export function buildLab09Level(
   exitGroup.add(exitFrame, exitDoor);
   exitGroup.position.set(6.78, 1.75, -33.0);
   scene.add(exitGroup);
-  registerHotspot(exitGroup, 'imagination_core', 'final_exit_airlock');
+  const keypad = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.65, 0.2), steelMat);
+  keypad.position.set(-3.8, 1.5, -30.3);
+  scene.add(keypad);
+  registerHotspot(keypad, 'imagination_core', 'final_exit_airlock');
 
   const exitSignTex = createSignDecalTexture('SURFACE EXIT', 'EMERGENCY EVACUATION', '#ef4444');
   disposables.push(exitSignTex);

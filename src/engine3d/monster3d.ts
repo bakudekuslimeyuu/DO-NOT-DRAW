@@ -611,7 +611,7 @@ export function createMonster3D(
         };
       }
 
-      const dist = group.position.distanceTo(playerPos);
+      const dist = Math.hypot(group.position.x - playerPos.x, group.position.z - playerPos.z);
       const effectiveNoise = playerNoiseRadius * hearingBoost;
       const inSameArea = getRoomForZ(group.position.z) === getRoomForZ(playerPos.z);
       const hasLOS = inSameArea && dist < sightRange;
