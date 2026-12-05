@@ -48,6 +48,8 @@ interface GameStoreState {
   stability: number;
   stamina: number;
   isCrouching: boolean;
+  noiseLevel: number; // 0..1
+  flashlightOn: boolean;
   threatLevel: number;
   shieldActive: boolean;
 
@@ -83,8 +85,13 @@ interface GameStoreState {
   currentObjective: string;
   endingType: EndingType | null;
 
-  // Visual overlays
+  // Visual overlays & 3D Scare Sequence Queue
   activeJumpscare: JumpscareTrigger | null;
+  pendingScare: {
+    id: number;
+    sequence: 'MAIN_LUNGE' | 'WINDOW_SLAM' | 'BEHIND_YOU';
+    scripted?: boolean;
+  } | null;
   activeBanner: HorrorBanner | null;
 
   // Settings
@@ -105,7 +112,10 @@ interface GameStoreState {
   triggerJumpscare: (style?: JumpscareTrigger['style'], caption?: string) => void;
   clearJumpscare: () => void;
   setTimerPaused: (paused: boolean) => void;
-  setStamina: (stamina: number, isCrouching: boolean) => void;
+  setStamina: (stamina: number, isCrouching: boolean, noiseLevel?: number) => void;
+  setFlashlightOn: (on: boolean) => void;
+  queue3DScare: (sequence: 'MAIN_LUNGE' | 'WINDOW_SLAM' | 'BEHIND_YOU', scripted?: boolean) => void;
+  consumePendingScare: () => void;
   syncRoomFromPosition: (room: RoomId) => void;
   tickSecond: () => void;
   updateSettings: (partial: Partial<SettingsState>) => void;
@@ -122,6 +132,8 @@ const DEFAULT_SETTINGS: SettingsState = {
   sfxVolume: 0.75,
   horrorIntensity: 'NORMAL',
   graphicsQuality: 'MEDIUM',
+  brightness: 1.15,
+  showNoiseRing: true,
   mouseSensitivity: 1.0,
   invertY: false,
   railMode: false,
@@ -141,6 +153,8 @@ function createInitialPlayState(demoMode: boolean) {
     stability: 100,
     stamina: 100,
     isCrouching: false,
+    noiseLevel: 0,
+    flashlightOn: true,
     threatLevel: demoMode ? 25 : 10,
     shieldActive: false,
     monsterProfile: null as MonsterProfile | null,
@@ -168,6 +182,11 @@ function createInitialPlayState(demoMode: boolean) {
     currentObjective: ROOMS.containment_chamber.defaultObjective,
     endingType: null as EndingType | null,
     activeJumpscare: null as JumpscareTrigger | null,
+    pendingScare: null as {
+      id: number;
+      sequence: 'MAIN_LUNGE' | 'WINDOW_SLAM' | 'BEHIND_YOU';
+      scripted?: boolean;
+    } | null,
     activeBanner: null as HorrorBanner | null,
   };
 }
@@ -285,34 +304,35 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }, 5200);
   },
 
-  triggerJumpscare: (style = 'CLOSEUP', caption) => {
+  triggerJumpscare: (_style = 'CLOSEUP', caption) => {
     const { settings } = get();
-    soundEngine.playJumpscare();
-    if (!settings.jumpscaresEnabled || settings.horrorIntensity === 'LOW') {
+    if (!settings.jumpscaresEnabled) {
       get().showBanner(
         'ENTITY DETECTED',
-        caption || 'A cold presence brushes past the glass behind you.',
+        caption || 'A silhouette lingers at the edge of your flashlight.',
         'danger'
       );
       return;
     }
-    const id = Date.now();
     set((state) => ({
-      activeJumpscare: { id, style, caption },
+      pendingScare: { id: Date.now(), sequence: 'MAIN_LUNGE', scripted: true },
       encounterCount: state.encounterCount + 1,
     }));
-    setTimeout(() => {
-      if (get().activeJumpscare?.id === id) {
-        set({ activeJumpscare: null });
-      }
-    }, 1450);
   },
 
   clearJumpscare: () => set({ activeJumpscare: null }),
 
   setTimerPaused: (timerPaused) => set({ timerPaused }),
 
-  setStamina: (stamina, isCrouching) => set({ stamina, isCrouching }),
+  setStamina: (stamina, isCrouching, noiseLevel = 0) =>
+    set({ stamina, isCrouching, noiseLevel }),
+
+  setFlashlightOn: (flashlightOn) => set({ flashlightOn }),
+
+  queue3DScare: (sequence, scripted = false) =>
+    set({ pendingScare: { id: Date.now(), sequence, scripted } }),
+
+  consumePendingScare: () => set({ pendingScare: null }),
 
   syncRoomFromPosition: (room) => {
     const state = get();

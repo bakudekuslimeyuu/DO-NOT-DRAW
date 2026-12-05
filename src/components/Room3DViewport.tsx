@@ -11,6 +11,7 @@ import { soundEngine } from '../audio/soundEngine';
 import { createDarkLabEnvironment } from '../engine3d/textures';
 import { buildLab09Level, RAIL_VIEWPOINTS, type RailViewpoint } from '../engine3d/levelBuilder';
 import { createMonster3D } from '../engine3d/monster3d';
+import { JumpscareDirector } from '../engine3d/jumpscareDirector';
 
 interface Room3DViewportProps {
   onSelectHotspot: (hotspot: RoomHotspot) => void;
@@ -18,11 +19,18 @@ interface Room3DViewportProps {
   uiBlocking: boolean;
 }
 
-const CINEMA_POST_SHADER = {
+/**
+ * Monochrome Selective-Red Horror Post-Processing Shader:
+ * - Converts everything to high-contrast black & white luminance with crushed blacks & readable bright highlights
+ * - Preserves ONLY deep danger red (monster eyes, red emergency lamps, hostile warnings)
+ * - Adjustable Brightness/Gamma + Film Grain + Vignette + Chromatic/VHS glitch on scares
+ */
+const MONOCHROME_HORROR_SHADER = {
   uniforms: {
     tDiffuse: { value: null },
     uTime: { value: 0 },
-    uChromatic: { value: 0.0014 },
+    uGamma: { value: 1.15 },
+    uChromatic: { value: 0.001 },
     uGrain: { value: 0.045 },
     uCorrupt: { value: 0.0 },
   },
@@ -36,6 +44,7 @@ const CINEMA_POST_SHADER = {
   fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform float uTime;
+    uniform float uGamma;
     uniform float uChromatic;
     uniform float uGrain;
     uniform float uCorrupt;
@@ -47,28 +56,39 @@ const CINEMA_POST_SHADER = {
 
     void main() {
       vec2 uv = vUv;
-      // VHS/CRT horizontal tear during corruption events
       if (uCorrupt > 0.01) {
-        float tear = step(0.9, sin(uv.y * 50.0 + uTime * 35.0));
-        uv.x += tear * 0.025 * uCorrupt * sin(uTime * 60.0);
+        float tear = step(0.88, sin(uv.y * 55.0 + uTime * 38.0));
+        uv.x += tear * 0.028 * uCorrupt * sin(uTime * 64.0);
       }
 
-      // Subtle Chromatic Aberration
-      float ca = uChromatic + uCorrupt * 0.006;
+      float ca = uChromatic + uCorrupt * 0.008;
       float r = texture2D(tDiffuse, vec2(uv.x + ca, uv.y)).r;
       float g = texture2D(tDiffuse, uv).g;
       float b = texture2D(tDiffuse, vec2(uv.x - ca, uv.y)).b;
-      vec3 col = vec3(r, g, b);
+      vec3 src = vec3(r, g, b);
 
-      // Subtle Film Grain
-      float n = (rand(uv + fract(uTime)) - 0.5) * (uGrain + uCorrupt * 0.12);
+      // Monochrome luminance + crisp high-contrast curve + user brightness/gamma
+      float lum = dot(src, vec3(0.299, 0.587, 0.114));
+      lum = pow(max(0.0, lum), 1.0 / max(0.4, uGamma));
+      // Crushed blacks, bright readable mid-highlights
+      lum = smoothstep(0.015, 0.92, lum);
+      vec3 mono = vec3(lum);
+
+      // Selective Danger Red isolation (ONLY deep crimson red survives!)
+      float redness = src.r - max(src.g, src.b);
+      float redMask = smoothstep(0.14, 0.42, redness);
+      vec3 dangerRed = vec3(min(1.0, src.r * 1.35), lum * 0.12, lum * 0.12);
+      vec3 col = mix(mono, dangerRed, redMask);
+
+      // Film grain
+      float n = (rand(uv + fract(uTime)) - 0.5) * (uGrain + uCorrupt * 0.14);
       col += n;
 
-      // Cinematic Vignette
+      // Vignette
       float d = distance(uv, vec2(0.5));
-      col *= smoothstep(0.95, 0.28, d);
+      col *= smoothstep(0.96, 0.24, d);
 
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }
   `,
 };
@@ -101,10 +121,16 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
   const unlockedRooms = useGameStore((s) => s.unlockedRooms);
   const monsterSpriteUrl = useGameStore((s) => s.monsterSpriteUrl);
   const monsterProfile = useGameStore((s) => s.monsterProfile);
+  const demoMode = useGameStore((s) => s.demoMode);
 
   const [hoveredHotspot, setHoveredHotspot] = useState<RoomHotspot | null>(null);
   const [pointerLocked, setPointerLocked] = useState(false);
-  const [loadingPower, setLoadingPower] = useState(true);
+  const [titleCardPhase, setTitleCardPhase] = useState<'SHOW' | 'FADE' | 'DONE'>('SHOW');
+  const [scareOverlay, setScareOverlay] = useState({
+    fadeBlack: 0,
+    staticBurst: 0,
+    windowCrackAlpha: 0,
+  });
 
   const hoveredRef = useRef<RoomHotspot | null>(null);
   const uiBlockingRef = useRef(uiBlocking);
@@ -124,10 +150,23 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
     onPauseRef.current = onRequestPause;
   }, [onSelectHotspot, onRequestPause]);
 
+  // Part 1.7: Opening Title Card ("LAB-09" -> fades smoothly into gameplay)
   useEffect(() => {
-    const t = setTimeout(() => setLoadingPower(false), 850);
-    return () => clearTimeout(t);
-  }, []);
+    const t1 = setTimeout(() => setTitleCardPhase('FADE'), demoMode ? 1600 : 2800);
+    const t2 = setTimeout(() => {
+      setTitleCardPhase('DONE');
+      // Demo Mode: scripted WINDOW_SLAM right after entering the chamber!
+      if (demoMode) {
+        setTimeout(() => {
+          useGameStore.getState().queue3DScare('WINDOW_SLAM', true);
+        }, 1200);
+      }
+    }, demoMode ? 2400 : 3800);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [demoMode]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -136,10 +175,9 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
     const quality = settings.graphicsQuality;
     const pixelRatioCap = quality === 'HIGH' ? 2 : quality === 'MEDIUM' ? 1.5 : 1;
 
-    // Scene & Exponential Horror Fog
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x040507);
-    scene.fog = new THREE.FogExp2(0x040508, 0.068);
+    scene.background = new THREE.Color(0x030304);
+    scene.fog = new THREE.FogExp2(0x040405, 0.052);
 
     const camera = new THREE.PerspectiveCamera(
       70,
@@ -159,22 +197,27 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
     renderer.shadowMap.enabled = quality !== 'LOW';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.25;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // Subtle procedural dark lab environment for PBR metal reflections
     const envTex = createDarkLabEnvironment(renderer);
     scene.environment = envTex;
 
-    // Very low ambient light so key lights + flashlight dominate
-    const ambient = new THREE.AmbientLight(0x64829c, 0.16);
+    // Low ambient so flashlight + practical light islands carve crisp monochrome shapes
+    const ambient = new THREE.AmbientLight(0xd4d4d8, 0.14);
     scene.add(ambient);
 
-    // Handheld 3D SpotLight Flashlight attached to camera
-    const flashlight = new THREE.SpotLight(0xdbeafe, 2.2, 16, Math.PI / 5.4, 0.58, 1.4);
-    flashlight.position.set(0.12, -0.08, 0);
-    flashlight.target.position.set(0, -0.05, -4);
+    // PART 1.2: High-Output Warm-White Flashlight (SpotLight ~30°, soft penumbra, 18m range, shadows, F toggles)
+    const flashlight = new THREE.SpotLight(0xfff6e5, 62, 18, Math.PI / 5.8, 0.52, 1.35);
+    flashlight.position.set(0.18, -0.14, 0.05);
+    flashlight.target.position.set(0, -0.05, -5);
+    flashlight.castShadow = quality !== 'LOW';
+    if (flashlight.castShadow) {
+      flashlight.shadow.mapSize.width = quality === 'HIGH' ? 1024 : 512;
+      flashlight.shadow.mapSize.height = quality === 'HIGH' ? 1024 : 512;
+      flashlight.shadow.bias = -0.0005;
+    }
     camera.add(flashlight);
     camera.add(flashlight.target);
     scene.add(camera);
@@ -185,7 +228,24 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
       level.setWallDrawingTexture(monsterSpriteUrl);
     }
 
-    // Build 3D Player-Drawn Monster with Custom Shader, Smoke Cloud & Waypoint AI
+    // Thin white wireframe outline helper for hovered interactable (PART 1.5)
+    let outlineHelper: THREE.BoxHelper | null = null;
+    let outlinedRoot: THREE.Object3D | null = null;
+    const setHoveredOutline = (obj: THREE.Object3D | null) => {
+      if (obj === outlinedRoot) return;
+      if (outlineHelper) {
+        scene.remove(outlineHelper);
+        outlineHelper.dispose();
+        outlineHelper = null;
+      }
+      outlinedRoot = obj;
+      if (obj) {
+        outlineHelper = new THREE.BoxHelper(obj, 0xffffff);
+        scene.add(outlineHelper);
+      }
+    };
+
+    // Build Solid 3D Monster with Splittable Mouth Rig & Teeth Cavity
     const monsterParticleCount = quality === 'HIGH' ? 56 : quality === 'MEDIUM' ? 32 : 16;
     const monster3d = monsterSpriteUrl
       ? createMonster3D(monsterSpriteUrl, monsterProfile, monsterParticleCount)
@@ -194,7 +254,10 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
       scene.add(monster3d.group);
     }
 
-    // Post-Processing Stack (Bloom + Cinema Chromatic/Grain/Vignette/VHS pass)
+    // Deterministic JumpscareDirector (PART 3)
+    const scareDirector = new JumpscareDirector();
+
+    // Post-Processing Stack (Selective Bloom + Monochrome Selective-Red Shader)
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
 
@@ -203,27 +266,29 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
         Math.floor(container.clientWidth * (quality === 'HIGH' ? 1 : 0.6)),
         Math.floor(container.clientHeight * (quality === 'HIGH' ? 1 : 0.6))
       );
-      const bloomPass = new UnrealBloomPass(bloomRes, 0.42, 0.55, 0.78);
+      const bloomPass = new UnrealBloomPass(bloomRes, 0.35, 0.45, 0.82);
       composer.addPass(bloomPass);
     }
 
-    const cinemaPass = new ShaderPass(CINEMA_POST_SHADER);
-    composer.addPass(cinemaPass);
+    const monoPass = new ShaderPass(MONOCHROME_HORROR_SHADER);
+    composer.addPass(monoPass);
 
     // Movement & Input State
     const keys: Record<string, boolean> = {};
     const velocity = new THREE.Vector3();
     let yaw = 0;
     let pitch = 0;
+    let swayX = 0;
+    let swayY = 0;
     let isDragging = false;
     let lastMouseX = 0;
     let lastMouseY = 0;
     let stamina = 100;
     let isCrouching = false;
     let stepDistance = 0;
-    let lastStaminaSync = 0;
+    let lastHudSync = 0;
     let lastMonsterCue = 0;
-    let lastCatchTime = 0;
+    let lastOverlayPush = 0;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape') {
@@ -238,7 +303,12 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
       if (e.code === 'KeyC') {
         isCrouching = !isCrouching;
       }
-      if (e.code === 'KeyE' && hoveredRef.current) {
+      if (e.code === 'KeyF') {
+        const cur = useGameStore.getState().flashlightOn;
+        useGameStore.getState().setFlashlightOn(!cur);
+        soundEngine.playClick();
+      }
+      if (e.code === 'KeyE' && hoveredRef.current && !scareDirector.isActive()) {
         soundEngine.playClick();
         if (document.pointerLockElement) document.exitPointerLock();
         onSelectRef.current(hoveredRef.current);
@@ -250,7 +320,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
     };
 
     const onMouseMove = (e: MouseEvent) => {
-      if (uiBlockingRef.current) return;
+      if (uiBlockingRef.current || scareDirector.isActive()) return;
       const curSettings = useGameStore.getState().settings;
       const sens = curSettings.mouseSensitivity;
       const yMult = curSettings.invertY ? -1 : 1;
@@ -258,6 +328,8 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
       if (document.pointerLockElement === renderer.domElement) {
         yaw -= e.movementX * 0.0022 * sens;
         pitch = Math.max(-1.15, Math.min(1.15, pitch - e.movementY * 0.0022 * sens * yMult));
+        swayX = Math.max(-0.25, Math.min(0.25, swayX - e.movementX * 0.0012));
+        swayY = Math.max(-0.2, Math.min(0.2, swayY + e.movementY * 0.0012));
       } else if (isDragging) {
         const dx = e.clientX - lastMouseX;
         const dy = e.clientY - lastMouseY;
@@ -269,7 +341,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
     };
 
     const onMouseDown = (e: MouseEvent) => {
-      if (uiBlockingRef.current || e.target !== renderer.domElement) return;
+      if (uiBlockingRef.current || scareDirector.isActive() || e.target !== renderer.domElement) return;
       isDragging = true;
       lastMouseX = e.clientX;
       lastMouseY = e.clientY;
@@ -285,7 +357,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
         try {
           renderer.domElement.requestPointerLock();
         } catch {
-          // Graceful drag-to-look fallback
+          // Drag fallback
         }
       }
     };
@@ -326,32 +398,58 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
       const elapsed = clock.getElapsedTime();
       const state = useGameStore.getState();
 
+      // Check if a 3D Scare Sequence was queued by Horror Director / Demo Mode / AI
+      if (state.pendingScare && !scareDirector.isActive()) {
+        const req = state.pendingScare;
+        state.consumePendingScare();
+        scareDirector.start(req.sequence, {
+          intensity: state.settings.horrorIntensity,
+          jumpscaresEnabled: state.settings.jumpscaresEnabled,
+          flashingEffects: state.settings.flashingEffects,
+          reducedMotion: state.settings.reducedMotion,
+          scripted: req.scripted,
+          onComplete: (applyDamage) => {
+            monster3d?.setScriptedPose(false);
+            setScareOverlay({ fadeBlack: 0, staticBurst: 0, windowCrackAlpha: 0 });
+            if (req.sequence === 'MAIN_LUNGE' || req.sequence === 'BEHIND_YOU') {
+              useGameStore.getState().addDialogue('ECHO', 'It remembers who drew it.');
+              if (applyDamage) {
+                useGameStore.getState().executeGameAction({ type: 'REDUCE_STABILITY', value: 26 });
+              }
+            }
+          },
+        });
+      }
+
+      // Evaluate JumpscareDirector frame (ESC pause freezes timeline cleanly!)
+      const scare = scareDirector.update(dt, uiBlockingRef.current);
+
       const airlockUnlocked = state.unlockedRooms.includes('observation_corridor');
       const coreUnlocked = state.unlockedRooms.includes('imagination_core');
-      const corridorLit = state.completedPuzzles.includes('puzzle_dark_corridor') || state.lighting === 'FLASHLIGHT';
+      const corridorLit = state.completedPuzzles.includes('puzzle_dark_corridor');
 
-      // Active colliders (locked doors block movement; unlocked doors open & let you walk through!)
       const activeColliders = [...level.staticColliders];
       if (!airlockUnlocked) activeColliders.push(level.airlockCollider);
       if (!coreUnlocked) activeColliders.push(level.coreDoorCollider);
 
-      // Flashlight dynamic intensity
-      flashlight.intensity =
-        state.lighting === 'FLASHLIGHT' ? 5.2 : state.lighting === 'DARK' ? 1.25 : 2.1;
-      flashlight.color.setHex(state.lighting === 'FLASHLIGHT' ? 0xfff5d6 : 0xdbeafe);
+      // Flashlight sway & toggle
+      swayX *= Math.pow(0.08, dt);
+      swayY *= Math.pow(0.08, dt);
+      flashlight.target.position.set(swayX, -0.05 + swayY, -5);
+      const baseFlashIntensity = state.flashlightOn ? 62 : 0;
+      flashlight.intensity = baseFlashIntensity * scare.flashlightMult;
 
-      // Player Movement (Rail Mode OR Full WASD + Sprint + Crouch + Capsule Collision)
-      let noiseRadius = 2.0;
-      if (!uiBlockingRef.current) {
+      // Movement & Sound-Based Noise Radius
+      let noiseRadius = 1.5;
+      let noiseNorm = 0;
+      if (!uiBlockingRef.current && !scare.lockCamera) {
         if (railTargetRef.current) {
           const vp = railTargetRef.current;
           const dest = new THREE.Vector3(vp.pos[0], vp.pos[1], vp.pos[2]);
           camera.position.lerp(dest, Math.min(1, dt * 4.5));
           yaw += (vp.yaw - yaw) * Math.min(1, dt * 4.5);
           pitch += (vp.pitch - pitch) * Math.min(1, dt * 4.5);
-          if (camera.position.distanceTo(dest) < 0.08) {
-            railTargetRef.current = null;
-          }
+          if (camera.position.distanceTo(dest) < 0.08) railTargetRef.current = null;
         } else {
           const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
           const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -367,13 +465,15 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
 
           if (wantsSprint) {
             stamina = Math.max(0, stamina - 28 * dt);
-            noiseRadius = 11.5;
+            noiseRadius = 13.0;
+            noiseNorm = 1.0;
           } else {
             stamina = Math.min(100, stamina + 16 * dt);
-            noiseRadius = isMoving ? (isCrouching ? 2.5 : 5.5) : 1.5;
+            noiseRadius = isMoving ? (isCrouching ? 2.0 : 6.0) : 1.2;
+            noiseNorm = isMoving ? (isCrouching ? 0.14 : 0.45) : 0;
           }
 
-          const maxSpeed = wantsSprint ? 5.4 : isCrouching ? 1.75 : 3.25;
+          const maxSpeed = wantsSprint ? 5.4 : isCrouching ? 1.7 : 3.2;
           if (isMoving) {
             wishDir.normalize().multiplyScalar(maxSpeed);
             velocity.lerp(wishDir, Math.min(1, dt * 10));
@@ -389,7 +489,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
 
           const movedDist = Math.hypot(camera.position.x - prevX, camera.position.z - prevZ);
           stepDistance += movedDist;
-          const stepStride = wantsSprint ? 1.55 : isCrouching ? 1.1 : 1.35;
+          const stepStride = wantsSprint ? 1.55 : isCrouching ? 1.15 : 1.35;
           if (stepDistance >= stepStride) {
             stepDistance = 0;
             soundEngine.playFootstep(wantsSprint, isCrouching);
@@ -398,20 +498,24 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
           const targetEyeY = isCrouching ? 1.05 : 1.65;
           const bob =
             !state.settings.reducedMotion && movedDist > 0.002
-              ? Math.sin(elapsed * (wantsSprint ? 13 : 8.5)) * (wantsSprint ? 0.065 : 0.038)
+              ? Math.sin(elapsed * (wantsSprint ? 13 : 8.5)) * (wantsSprint ? 0.065 : 0.036)
               : 0;
           camera.position.y += (targetEyeY + bob - camera.position.y) * Math.min(1, dt * 10);
         }
 
-        if (elapsed - lastStaminaSync > 0.15) {
-          lastStaminaSync = elapsed;
-          state.setStamina(Math.round(stamina), isCrouching);
+        if (elapsed - lastHudSync > 0.12) {
+          lastHudSync = elapsed;
+          state.setStamina(Math.round(stamina), isCrouching, noiseNorm);
         }
       }
 
-      // Apply camera orientation & spatial audio listener
-      camera.rotation.y = yaw;
-      camera.rotation.x = pitch;
+      // Apply camera orientation + jumpscare shake/roll
+      const shakeX = scare.cameraShake * (Math.random() - 0.5) * 0.14;
+      const shakeY = scare.cameraShake * (Math.random() - 0.5) * 0.14;
+      camera.rotation.y = yaw + shakeX;
+      camera.rotation.x = pitch + shakeY;
+      camera.rotation.z = scare.cameraRoll;
+
       soundEngine.updateListener(
         camera.position.x,
         camera.position.y,
@@ -420,7 +524,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
         -Math.cos(yaw)
       );
 
-      // Sync current logical room from physical Z coordinate
+      // Sync room from physical Z
       const physicalRoom: RoomId =
         camera.position.z > -6
           ? 'containment_chamber'
@@ -431,28 +535,35 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
         state.syncRoomFromPosition(physicalRoom);
       }
 
-      // Update Level (Animated Doors, Live CRT Screens, Flickering Lights, Dust)
+      // Update Level
       level.update(dt, elapsed, {
         airlockUnlocked,
         coreUnlocked,
         corridorLit,
         ventSolved: state.completedPuzzles.includes('puzzle_vent_card'),
-        lightsOut: state.lighting === 'DARK' && physicalRoom !== 'observation_corridor',
+        lightsOut: scare.fadeBlack > 0.5 || (state.lighting === 'DARK' && physicalRoom !== 'observation_corridor'),
         wallDrawingVisible: state.wallDrawingVisible,
         echoStatusLine: state.latestSubtitle || 'Entity is already inside.',
-        isAlert: state.threatLevel >= 65,
+        isAlert: state.threatLevel >= 65 || scare.active,
         reducedMotion: state.settings.reducedMotion,
         flashingEffects: state.settings.flashingEffects,
       });
 
-      // Update 3D Monster AI + Spatial Audio Cue + 3D Jumpscare Sync
+      // Update Solid 3D Monster + Splittable Mouth Rig
       if (monster3d) {
-        const isJumpscare = Boolean(state.activeJumpscare);
-        if (isJumpscare) {
-          const camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-          monster3d.setJumpscareMode(true, camera.position, camDir);
+        if (scare.active && scare.sequence) {
+          if (scare.sequence === 'WINDOW_SLAM') {
+            // Slam against the observation window glass!
+            const winPos = new THREE.Vector3(6.15 + Math.max(0, scare.monsterDistance - 2.1), 0, -0.5);
+            monster3d.setScriptedPose(true, winPos, camera.position, scare.jawOpen);
+          } else {
+            // MAIN_LUNGE / BEHIND_YOU: stand right in front of player and split mouth open!
+            const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
+            const mPos = camera.position.clone().addScaledVector(fwd, scare.monsterDistance);
+            mPos.y = Math.max(0, camera.position.y - 1.55);
+            monster3d.setScriptedPose(true, mPos, camera.position, scare.jawOpen);
+          }
         } else {
-          monster3d.setJumpscareMode(false);
           const aiRes = monster3d.update(
             dt,
             elapsed,
@@ -460,47 +571,66 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
             noiseRadius,
             Date.now() < state.monsterDistractedUntil,
             airlockUnlocked,
-            coreUnlocked,
-            activeColliders
+            coreUnlocked
           );
 
           if (aiRes.distanceToPlayer < 12 && elapsed - lastMonsterCue > 4.5) {
             lastMonsterCue = elapsed;
             soundEngine.playSpatialMonsterCue(
               monster3d.group.position.x,
-              monster3d.group.position.y,
+              monster3d.group.position.y + 1.4,
               monster3d.group.position.z
             );
           }
 
-          if (aiRes.caughtPlayer && elapsed - lastCatchTime > 6.0) {
-            lastCatchTime = elapsed;
-            state.triggerJumpscare('CLOSEUP', `${state.monsterProfile?.name || 'THE ENTITY'} CAUGHT YOU!`);
-            state.executeGameAction({ type: 'REDUCE_STABILITY', value: 24 });
+          if (aiRes.caughtPlayer) {
+            state.queue3DScare('MAIN_LUNGE', false);
           }
         }
       }
 
-      // Raycast interactable object (~4.2m comfortable reach)
-      if (!uiBlockingRef.current) {
+      // Push scare overlay state at ~30Hz only when active
+      if (scare.active && elapsed - lastOverlayPush > 0.033) {
+        lastOverlayPush = elapsed;
+        setScareOverlay({
+          fadeBlack: scare.fadeBlack,
+          staticBurst: scare.staticBurst,
+          windowCrackAlpha: scare.windowCrackAlpha,
+        });
+      }
+
+      // Raycast interactable (~3.2m range) + thin white outline highlight
+      if (!uiBlockingRef.current && !scare.active) {
         raycaster.setFromCamera(centerNDC, camera);
         const hits = raycaster.intersectObjects(level.interactables, true);
         let found: RoomHotspot | null = null;
-        if (hits.length > 0 && hits[0].distance < 4.5) {
+        let hitRoot: THREE.Object3D | null = null;
+        if (hits.length > 0 && hits[0].distance < 3.4) {
           found = (hits[0].object.userData.hotspot as RoomHotspot) || null;
+          hitRoot = level.interactables.find((root) => {
+            let inside = false;
+            root.traverse((c) => {
+              if (c === hits[0].object) inside = true;
+            });
+            return inside;
+          }) || hits[0].object;
         }
+        setHoveredOutline(hitRoot);
         if (found?.id !== hoveredRef.current?.id) {
           hoveredRef.current = found;
           setHoveredHotspot(found);
         }
+      } else {
+        setHoveredOutline(null);
       }
 
-      // Update Cinema Post-Processing Shader
+      // Update Monochrome Selective-Red Post-Processing Shader
       const corruptNow =
-        Date.now() < state.cameraCorruptedUntil || Boolean(state.activeJumpscare) ? 1.0 : 0.0;
-      cinemaPass.uniforms.uTime.value = elapsed;
-      cinemaPass.uniforms.uCorrupt.value = corruptNow;
-      cinemaPass.uniforms.uChromatic.value = state.threatLevel > 70 ? 0.0032 : 0.0014;
+        Date.now() < state.cameraCorruptedUntil ? 0.85 : scare.chromaticSpike;
+      monoPass.uniforms.uTime.value = elapsed;
+      monoPass.uniforms.uGamma.value = state.settings.brightness;
+      monoPass.uniforms.uCorrupt.value = corruptNow;
+      monoPass.uniforms.uChromatic.value = state.threatLevel > 70 ? 0.0025 : 0.0009;
 
       composer.render();
     };
@@ -509,6 +639,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
 
     return () => {
       cancelAnimationFrame(frameId);
+      setHoveredOutline(null);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('mousemove', onMouseMove);
@@ -534,32 +665,103 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
         style={{ width: '100%', height: '100%', cursor: pointerLocked ? 'none' : 'grab' }}
       />
 
-      {/* In-Universe Loading Screen */}
-      {loadingPower && (
+      {/* PART 1.7: Opening Title Card ("LAB-09" -> fades smoothly into gameplay) */}
+      {titleCardPhase !== 'DONE' && (
         <div
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 75,
-            background: '#040507',
+            zIndex: 80,
+            background: '#000000',
             display: 'flex',
-            flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 10,
+            opacity: titleCardPhase === 'FADE' ? 0 : 1,
+            transition: 'opacity 1.0s ease',
+            pointerEvents: 'none',
           }}
         >
-          <div className="font-display animate-flicker" style={{ fontSize: 40, color: '#38bdf8', letterSpacing: '0.24em' }}>
-            RESTORING FACILITY POWER...
-          </div>
-          <div style={{ fontSize: 11, color: '#71717a', letterSpacing: '0.2em' }}>
-            INITIALISING LAB-09 3D CONTAINMENT SECTORS ({settings.graphicsQuality} PRESET)
+          <div
+            style={{
+              border: '1px solid rgba(255,255,255,0.65)',
+              padding: '38px 54px',
+              textAlign: 'center',
+              maxWidth: 520,
+            }}
+          >
+            <h1
+              style={{
+                fontFamily: 'Georgia, "Times New Roman", serif',
+                fontSize: 44,
+                fontWeight: 400,
+                letterSpacing: '0.28em',
+                color: '#f4f4f5',
+                marginBottom: 18,
+              }}
+            >
+              LAB-09
+            </h1>
+            <p style={{ fontSize: 13, color: '#d4d4d8', letterSpacing: '0.08em', lineHeight: 1.6 }}>
+              Find the access card. Restore power. Reach the core.
+            </p>
+            <p style={{ fontSize: 12, color: '#a1a1aa', fontStyle: 'italic', marginTop: 10 }}>
+              ...and do not let it hear you.
+            </p>
           </div>
         </div>
       )}
 
-      {/* Center Reticle & Diegetic Interaction Label */}
-      {!uiBlocking && !loadingPower && (
+      {/* 3D Jumpscare Blackout & Static Burst Overlay */}
+      {scareOverlay.fadeBlack > 0.01 && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 62,
+            pointerEvents: 'none',
+            background: '#000000',
+            opacity: scareOverlay.fadeBlack,
+          }}
+        />
+      )}
+      {scareOverlay.staticBurst > 0.05 && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 63,
+            pointerEvents: 'none',
+            opacity: scareOverlay.staticBurst,
+            backgroundImage:
+              'repeating-radial-gradient(circle at 17% 32%, rgba(255,255,255,0.85) 0, rgba(0,0,0,0.9) 2px, transparent 3px)',
+            backgroundSize: '6px 6px',
+          }}
+        />
+      )}
+      {scareOverlay.windowCrackAlpha > 0.05 && (
+        <svg
+          viewBox="0 0 1000 600"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            zIndex: 61,
+            pointerEvents: 'none',
+            opacity: scareOverlay.windowCrackAlpha * 0.75,
+          }}
+        >
+          <path
+            d="M500,300 L380,140 M500,300 L640,180 M500,300 L720,390 M500,300 L330,450 M500,300 L490,90 M440,220 L310,250"
+            stroke="#f4f4f5"
+            strokeWidth="2.5"
+            fill="none"
+          />
+        </svg>
+      )}
+
+      {/* Minimal Center Ring Reticle (fills white when interactable is in range) */}
+      {!uiBlocking && titleCardPhase === 'DONE' && (
         <div
           style={{
             position: 'fixed',
@@ -576,39 +778,33 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
         >
           <div
             style={{
-              width: hoveredHotspot ? 14 : 6,
-              height: hoveredHotspot ? 14 : 6,
+              width: hoveredHotspot ? 12 : 8,
+              height: hoveredHotspot ? 12 : 8,
               borderRadius: '50%',
-              border: hoveredHotspot ? '2px solid #38bdf8' : 'none',
-              background: hoveredHotspot ? 'rgba(56,189,248,0.28)' : 'rgba(255,255,255,0.75)',
-              boxShadow: hoveredHotspot ? '0 0 14px #38bdf8' : '0 0 6px rgba(0,0,0,0.9)',
-              transition: 'all 0.14s ease',
+              border: '1.5px solid rgba(255,255,255,0.85)',
+              background: hoveredHotspot ? '#ffffff' : 'transparent',
+              transition: 'all 0.12s ease',
             }}
           />
 
           {hoveredHotspot && (
             <div
               style={{
-                padding: '6px 14px',
-                background: 'rgba(4, 7, 11, 0.88)',
-                border: '1px solid rgba(56, 189, 248, 0.55)',
-                color: '#f4f4f5',
-                fontSize: 12,
-                letterSpacing: '0.12em',
+                fontSize: 11,
+                letterSpacing: '0.2em',
                 textTransform: 'uppercase',
-                whiteSpace: 'nowrap',
-                backdropFilter: 'blur(6px)',
+                color: '#ffffff',
+                textShadow: '0 1px 6px #000',
               }}
             >
-              <span style={{ color: '#38bdf8', fontWeight: 700, marginRight: 8 }}>[E / CLICK]</span>
-              {hoveredHotspot.label}
+              [E] {hoveredHotspot.label}
             </div>
           )}
         </div>
       )}
 
       {/* Accessibility Click-to-Move Rail Mode Bar */}
-      {settings.railMode && !uiBlocking && !loadingPower && (
+      {settings.railMode && !uiBlocking && titleCardPhase === 'DONE' && (
         <div
           style={{
             position: 'fixed',
@@ -619,13 +815,13 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
             display: 'flex',
             flexDirection: 'column',
             gap: 6,
-            background: 'rgba(4, 6, 10, 0.82)',
-            border: '1px solid rgba(56, 189, 248, 0.35)',
+            background: 'rgba(4, 4, 6, 0.85)',
+            border: '1px solid rgba(255,255,255,0.28)',
             padding: 10,
           }}
         >
-          <div style={{ fontSize: 10, color: '#38bdf8', letterSpacing: '0.18em', marginBottom: 4 }}>
-            RAIL VIEWPOINTS
+          <div style={{ fontSize: 10, color: '#e4e4e7', letterSpacing: '0.18em', marginBottom: 4 }}>
+            VIEWPOINTS
           </div>
           {RAIL_VIEWPOINTS.filter((vp) => unlockedRooms.includes(vp.room)).map((vp) => (
             <button
@@ -640,28 +836,6 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
               → {vp.label}
             </button>
           ))}
-        </div>
-      )}
-
-      {/* Controls Hint */}
-      {!uiBlocking && !pointerLocked && !loadingPower && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: 76,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 34,
-            pointerEvents: 'none',
-            fontSize: 11,
-            letterSpacing: '0.13em',
-            color: 'rgba(212, 212, 216, 0.78)',
-            background: 'rgba(3, 5, 8, 0.68)',
-            padding: '5px 14px',
-            border: '1px solid rgba(255,255,255,0.1)',
-          }}
-        >
-          CLICK TO LOOK • WASD MOVE • SHIFT SPRINT • C CROUCH • E INTERACT • ESC PAUSE
         </div>
       )}
     </div>

@@ -74,30 +74,30 @@ export function createSteelWallPBR(repeatX = 3, repeatY = 2): PBRMaterialSet {
   const [hgtC, hgt] = makeCanvas(size, size);
   const [rghC, rgh] = makeCanvas(size, size);
 
-  col.fillStyle = '#1b1f27';
+  col.fillStyle = '#6c7076';
   col.fillRect(0, 0, size, size);
   hgt.fillStyle = '#808080';
   hgt.fillRect(0, 0, size, size);
-  rgh.fillStyle = '#a8a8a8';
+  rgh.fillStyle = '#a0a0a0';
   rgh.fillRect(0, 0, size, size);
 
-  // Grime streaks & rust patches
-  for (let i = 0; i < 1800; i++) {
+  // Scratches, grime streaks & weathered metal variation
+  for (let i = 0; i < 2200; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
-    const a = Math.random() * 0.16;
-    col.fillStyle = Math.random() > 0.85 ? `rgba(72, 34, 20, ${a})` : `rgba(0, 0, 0, ${a})`;
-    col.fillRect(x, y, 2 + Math.random() * 6, 3 + Math.random() * 14);
+    const a = Math.random() * 0.24;
+    col.fillStyle = Math.random() > 0.72 ? `rgba(220, 224, 230, ${a * 0.45})` : `rgba(12, 12, 14, ${a})`;
+    col.fillRect(x, y, 2 + Math.random() * 7, 3 + Math.random() * 16);
     rgh.fillStyle = `rgba(255,255,255,${a * 0.7})`;
     rgh.fillRect(x, y, 4, 8);
   }
 
   // Panel seams
   const seams = [0, 256];
-  col.strokeStyle = '#090b0f';
-  col.lineWidth = 5;
-  hgt.strokeStyle = '#202020';
-  hgt.lineWidth = 6;
+  col.strokeStyle = '#181a1e';
+  col.lineWidth = 6;
+  hgt.strokeStyle = '#141414';
+  hgt.lineWidth = 7;
   seams.forEach((p) => {
     col.beginPath();
     col.moveTo(p, 0);
@@ -169,29 +169,29 @@ export function createLabFloorPBR(repeatX = 6, repeatY = 6): PBRMaterialSet {
   const [hgtC, hgt] = makeCanvas(size, size);
   const [rghC, rgh] = makeCanvas(size, size);
 
-  col.fillStyle = '#14171d';
+  col.fillStyle = '#585c62';
   col.fillRect(0, 0, size, size);
   hgt.fillStyle = '#858585';
   hgt.fillRect(0, 0, size, size);
-  rgh.fillStyle = '#909090';
+  rgh.fillStyle = '#929292';
   rgh.fillRect(0, 0, size, size);
 
-  // Damp/oil sheen variation + scratches
-  for (let i = 0; i < 2200; i++) {
+  // Damp/oil sheen variation + scratches + diamond plate flecks
+  for (let i = 0; i < 2400; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
     const v = Math.random();
-    col.fillStyle = `rgba(0,0,0,${v * 0.24})`;
+    col.fillStyle = v > 0.8 ? `rgba(210,214,220,${v * 0.18})` : `rgba(8,8,10,${v * 0.3})`;
     col.fillRect(x, y, 4, 4);
-    rgh.fillStyle = v > 0.7 ? 'rgba(40,40,40,0.35)' : 'rgba(210,210,210,0.22)';
+    rgh.fillStyle = v > 0.7 ? 'rgba(40,40,40,0.4)' : 'rgba(215,215,215,0.26)';
     rgh.fillRect(x, y, 10, 10);
   }
 
   // Tile grooves
-  col.strokeStyle = '#090a0d';
-  col.lineWidth = 4;
-  hgt.strokeStyle = '#222222';
-  hgt.lineWidth = 5;
+  col.strokeStyle = '#181a1e';
+  col.lineWidth = 5;
+  hgt.strokeStyle = '#181818';
+  hgt.lineWidth = 6;
   for (let p = 0; p <= size; p += 128) {
     col.beginPath();
     col.moveTo(p, 0);

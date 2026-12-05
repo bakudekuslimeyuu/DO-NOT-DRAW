@@ -67,6 +67,31 @@ export const ROOM_IDS = [
 const clamp = (val: number, min: number, max: number) =>
   Math.max(min, Math.min(max, Math.round(val)));
 
+const clamp01 = (val: number) => Math.max(0.05, Math.min(0.95, val));
+
+const NormalizedBoxSchema = z.object({
+  x: z.number().transform(clamp01),
+  y: z.number().transform(clamp01),
+  w: z.number().transform((n) => Math.max(0.05, Math.min(0.9, n))),
+  h: z.number().transform((n) => Math.max(0.05, Math.min(0.9, n))),
+});
+
+export const MonsterAnatomySchema = z.object({
+  eyes: z
+    .array(
+      z.object({
+        x: z.number().transform(clamp01),
+        y: z.number().transform(clamp01),
+        r: z.number().transform((n) => Math.max(0.015, Math.min(0.12, n))),
+      })
+    )
+    .max(8)
+    .default([]),
+  mouth: NormalizedBoxSchema.nullable().default(null),
+  headBox: NormalizedBoxSchema.default({ x: 0.5, y: 0.36, w: 0.35, h: 0.32 }),
+  bodyBox: NormalizedBoxSchema.default({ x: 0.5, y: 0.62, w: 0.45, h: 0.45 }),
+});
+
 export const MonsterProfileSchema = z.object({
   name: z.string().min(2).max(48),
   classification: z.string().min(2).max(48),
@@ -89,6 +114,7 @@ export const MonsterProfileSchema = z.object({
     scaleBias: z.number().transform((n) => Math.max(0.85, Math.min(1.25, n))),
     auraStyle: z.enum(['smoke', 'static', 'blood', 'void']).catch('smoke'),
   }),
+  anatomy: MonsterAnatomySchema.optional(),
 });
 
 export const ObjectInterpretationSchema = z.object({

@@ -168,6 +168,55 @@ const monsterSchema: Schema = {
         'auraStyle',
       ],
     },
+    anatomy: {
+      type: Type.OBJECT,
+      properties: {
+        eyes: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              x: { type: Type.NUMBER },
+              y: { type: Type.NUMBER },
+              r: { type: Type.NUMBER },
+            },
+            required: ['x', 'y', 'r'],
+          },
+        },
+        mouth: {
+          type: Type.OBJECT,
+          nullable: true,
+          properties: {
+            x: { type: Type.NUMBER },
+            y: { type: Type.NUMBER },
+            w: { type: Type.NUMBER },
+            h: { type: Type.NUMBER },
+          },
+          required: ['x', 'y', 'w', 'h'],
+        },
+        headBox: {
+          type: Type.OBJECT,
+          properties: {
+            x: { type: Type.NUMBER },
+            y: { type: Type.NUMBER },
+            w: { type: Type.NUMBER },
+            h: { type: Type.NUMBER },
+          },
+          required: ['x', 'y', 'w', 'h'],
+        },
+        bodyBox: {
+          type: Type.OBJECT,
+          properties: {
+            x: { type: Type.NUMBER },
+            y: { type: Type.NUMBER },
+            w: { type: Type.NUMBER },
+            h: { type: Type.NUMBER },
+          },
+          required: ['x', 'y', 'w', 'h'],
+        },
+      },
+      required: ['eyes', 'mouth', 'headBox', 'bodyBox'],
+    },
   },
   required: [
     'name',
@@ -184,6 +233,7 @@ const monsterSchema: Schema = {
     'movementType',
     'associatedHorrorEvents',
     'visualEffects',
+    'anatomy',
   ],
 };
 
@@ -205,7 +255,12 @@ Inspect the ACTUAL visual features of the drawing: count eyes, limbs, wings, tee
 Map those visible features meaningfully to bounded stats (20-95) and 1-3 abilities from: ${MONSTER_ABILITIES.join(', ')}.
 For example: many eyes -> OMNIDIRECTIONAL_VISION & high detection; no eyes -> ECHO_LOCATION; long arms/tentacles -> VENT_REACH; wings -> WINGED_TRAVERSAL; many legs -> RAPID_PURSUIT; big mouth/teeth -> SONIC_SHRIEK; armored/thick body -> ARMORED_CARAPACE.
 Always include 1-2 fair, playable weaknesses (e.g., bright light, sudden sound distraction, reflective surfaces, cold vents, containment frequency).
-glowColor must be a 6-digit hex color like #dc2626 or #38bdf8.`;
+glowColor must be a 6-digit hex color like #dc2626.
+IMPORTANT ANATOMY COORDINATES: Also locate normalized image coordinates (0.0 to 1.0, where x=0 is left, x=1 is right, y=0 is top, y=1 is bottom) for:
+- anatomy.eyes: list of {x, y, r} for each visible eye in the drawing
+- anatomy.mouth: {x, y, w, h} center & size of the mouth, or null if no mouth is drawn
+- anatomy.headBox: {x, y, w, h} center & size of the creature's head
+- anatomy.bodyBox: {x, y, w, h} center & size of the creature's full body`;
 
   const prompt =
     'Analyze this hand-drawn creature image. Identify its visible anatomical features and produce its LAB-09 containment profile JSON.';
@@ -674,6 +729,16 @@ function getOfflineSampleMonster(): MonsterProfile {
       breathingSpeed: 1.2,
       scaleBias: 1.05,
       auraStyle: 'smoke',
+    },
+    anatomy: {
+      eyes: [
+        { x: 0.44, y: 0.45, r: 0.03 },
+        { x: 0.56, y: 0.44, r: 0.03 },
+        { x: 0.5, y: 0.39, r: 0.025 },
+      ],
+      mouth: { x: 0.5, y: 0.6, w: 0.22, h: 0.08 },
+      headBox: { x: 0.5, y: 0.48, w: 0.32, h: 0.36 },
+      bodyBox: { x: 0.5, y: 0.55, w: 0.65, h: 0.68 },
     },
     isOfflineSample: true,
   };

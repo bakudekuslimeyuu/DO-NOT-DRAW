@@ -60,31 +60,60 @@ export async function isolateDrawingFromPaper(
       const tintB = parseInt(tintHex.slice(5, 7), 16) || 38;
 
       let opaquePixels = 0;
+      const mask = new Uint8Array(pixelCount);
+
       for (let i = 0; i < data.length; i += 4) {
         const r = data[i];
         const g = data[i + 1];
         const b = data[i + 2];
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const pIdx = i >> 2;
 
         if (lum > threshold) {
-          // Smoothly fade out bright paper background
-          const fade = Math.max(0, 1 - (lum - threshold) / 28);
-          data[i + 3] = Math.round(fade * 255);
+          data[i + 3] = 0;
+          mask[pIdx] = 0;
         } else {
-          // Darken ink lines & add subtle horror contrast
+          // Solid near-black ink strokes so the creature reads boldly in monochrome
           opaquePixels++;
+          mask[pIdx] = 1;
           const darkness = Math.max(0, 1 - lum / threshold);
-          data[i] = Math.min(255, Math.round(r * 0.35 + tintR * 0.12 * (1 - darkness)));
-          data[i + 1] = Math.min(255, Math.round(g * 0.35 + tintG * 0.08 * (1 - darkness)));
-          data[i + 2] = Math.min(255, Math.round(b * 0.35 + tintB * 0.08 * (1 - darkness)));
-          data[i + 3] = Math.min(255, Math.round(180 + darkness * 75));
+          const shade = Math.round(14 + (1 - darkness) * 32);
+          data[i] = shade;
+          data[i + 1] = shade;
+          data[i + 2] = shade;
+          data[i + 3] = 255;
         }
       }
 
-      // If image was very dark (e.g. non-paper photo), fallback to vignetted original
-      if (opaquePixels < pixelCount * 0.015 || opaquePixels > pixelCount * 0.92) {
+      // If image was very dark (e.g. non-paper photo), fallback to original
+      if (opaquePixels < pixelCount * 0.01 || opaquePixels > pixelCount * 0.92) {
         resolve(imageDataUrl);
         return;
+      }
+
+      // Add a crisp 2px light-grey rim halo around every ink stroke so it reads against both dark & lit areas
+      const rimRadius = 2;
+      for (let y = rimRadius; y < h - rimRadius; y++) {
+        for (let x = rimRadius; x < w - rimRadius; x++) {
+          const pIdx = y * w + x;
+          if (mask[pIdx] === 1) continue;
+          let nearInk = false;
+          for (let dy = -rimRadius; dy <= rimRadius && !nearInk; dy++) {
+            for (let dx = -rimRadius; dx <= rimRadius; dx++) {
+              if (mask[(y + dy) * w + (x + dx)] === 1) {
+                nearInk = true;
+                break;
+              }
+            }
+          }
+          if (nearInk) {
+            const idx = pIdx * 4;
+            data[idx] = 205;
+            data[idx + 1] = 208;
+            data[idx + 2] = 214;
+            data[idx + 3] = 225;
+          }
+        }
       }
 
       ctx.putImageData(imageData, 0, 0);

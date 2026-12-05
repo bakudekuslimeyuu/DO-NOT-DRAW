@@ -13,6 +13,8 @@ class HorrorSoundEngine {
     sfxVolume: 0.75,
     horrorIntensity: 'NORMAL',
     graphicsQuality: 'MEDIUM',
+    brightness: 1.15,
+    showNoiseRing: true,
     mouseSensitivity: 1.0,
     invertY: false,
     railMode: false,
@@ -40,8 +42,18 @@ class HorrorSoundEngine {
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = Math.min(0.85, this.settings.masterVolume);
-      this.masterGain.connect(this.ctx.destination);
+      this.masterGain.gain.value = Math.min(0.8, this.settings.masterVolume);
+
+      // Master bus limiter so jumpscare peaks stay controlled and never clip
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -8;
+      limiter.knee.value = 12;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.15;
+
+      this.masterGain.connect(limiter);
+      limiter.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -213,6 +225,95 @@ class HorrorSoundEngine {
       osc.start(now + idx * 0.08);
       osc.stop(now + idx * 0.08 + 0.25);
     });
+  }
+
+  public playStingerImpact() {
+    this.initAudio();
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    // Low sub thump + metallic clang
+    [62, 185, 412].forEach((freq, i) => {
+      if (!this.ctx || !this.masterGain) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = i === 0 ? 'sine' : 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + 0.45);
+      gain.gain.setValueAtTime(this.getSfxGain(i === 0 ? 0.34 : 0.12), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.52);
+    });
+  }
+
+  public playRisingScreech() {
+    this.initAudio();
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.95);
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(900, now);
+    filter.Q.value = 3.5;
+    gain.gain.setValueAtTime(0.005, now);
+    gain.gain.linearRampToValueAtTime(this.getSfxGain(0.18), now + 0.85);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 1.08);
+  }
+
+  public playLungeScream() {
+    this.initAudio();
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    [98, 233, 523, 740].forEach((f) => {
+      if (!this.ctx || !this.masterGain) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.52, now + 1.15);
+      gain.gain.setValueAtTime(this.getSfxGain(0.14), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 1.25);
+    });
+  }
+
+  public playWindowSlam() {
+    this.playStingerImpact();
+    this.playGlitch();
+  }
+
+  public playStaticBurst() {
+    this.initAudio();
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const bufferSize = Math.floor(this.ctx.sampleRate * 0.38);
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(this.getSfxGain(0.18), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    src.connect(gain);
+    gain.connect(this.masterGain);
+    src.start(now);
   }
 
   public playJumpscare() {

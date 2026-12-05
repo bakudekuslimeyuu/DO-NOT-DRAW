@@ -152,6 +152,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
           </div>
           <div style={{ marginBottom: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
+              <span>Brightness / Gamma Calibration</span>
+              <span style={{ color: '#e4e4e7' }}>{Math.round(settings.brightness * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min={0.6}
+              max={1.8}
+              step={0.05}
+              value={settings.brightness}
+              onChange={(e) => updateSettings({ brightness: parseFloat(e.target.value) })}
+              style={{ width: '100%', accentColor: '#e4e4e7' }}
+            />
+          </div>
+          <div style={{ marginBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
               <span>Mouse Look Sensitivity</span>
               <span style={{ color: '#7dd3fc' }}>{settings.mouseSensitivity.toFixed(1)}x</span>
             </div>
@@ -181,6 +196,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
               { label: 'Untimed Mode (No Timer)', key: 'untimedMode' as const },
               { label: 'Invert Mouse Y-Axis', key: 'invertY' as const },
               { label: 'Click-to-Move Rail Mode', key: 'railMode' as const },
+              { label: 'Show Sound Noise Ring', key: 'showNoiseRing' as const },
             ].map((toggle) => (
               <label
                 key={toggle.key}

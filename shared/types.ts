@@ -78,6 +78,26 @@ export interface MonsterVisualParams {
   auraStyle: 'smoke' | 'static' | 'blood' | 'void';
 }
 
+export interface NormalizedPoint {
+  x: number; // 0..1
+  y: number; // 0..1
+  r?: number; // 0..0.25
+}
+
+export interface NormalizedBox {
+  x: number; // 0..1 center X
+  y: number; // 0..1 center Y
+  w: number; // 0..1 width
+  h: number; // 0..1 height
+}
+
+export interface MonsterAnatomy {
+  eyes: Array<{ x: number; y: number; r: number }>;
+  mouth: NormalizedBox | null;
+  headBox: NormalizedBox;
+  bodyBox: NormalizedBox;
+}
+
 export interface MonsterProfile {
   name: string;
   classification: string;
@@ -93,6 +113,7 @@ export interface MonsterProfile {
   movementType: 'stalking' | 'scuttling' | 'gliding' | 'teleporting' | 'lumbering';
   associatedHorrorEvents: HorrorEventType[];
   visualEffects: MonsterVisualParams;
+  anatomy?: MonsterAnatomy;
   isOfflineSample?: boolean;
 }
 
@@ -233,6 +254,8 @@ export interface SettingsState {
   sfxVolume: number; // 0 - 1
   horrorIntensity: HorrorIntensity;
   graphicsQuality: GraphicsPreset;
+  brightness: number; // 0.6 - 1.8 gamma/brightness
+  showNoiseRing: boolean;
   mouseSensitivity: number; // 0.3 - 2.0
   invertY: boolean;
   railMode: boolean; // Click-to-move viewpoints for accessibility

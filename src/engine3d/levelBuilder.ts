@@ -111,21 +111,22 @@ export function buildLab09Level(
     metalness: 0.25,
   });
   const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.9, metalness: 0.35 });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x2f3644, roughness: 0.42, metalness: 0.82 });
-  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.52, metalness: 0.72 });
-  const trussMat = new THREE.MeshStandardMaterial({ color: 0x1e222c, roughness: 0.58, metalness: 0.78 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x626770, roughness: 0.45, metalness: 0.72 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x3b3f47, roughness: 0.55, metalness: 0.65 });
+  const trussMat = new THREE.MeshStandardMaterial({ color: 0x454952, roughness: 0.58, metalness: 0.75 });
+  const propCrateMat = new THREE.MeshStandardMaterial({ color: 0x52565e, roughness: 0.82, metalness: 0.18 });
   const cyanTubeMat = new THREE.MeshStandardMaterial({
-    color: 0xbae6fd,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 2.2,
+    color: 0xf4f4f5,
+    emissive: 0xe4e4e7,
+    emissiveIntensity: 2.0,
   });
   const redLampMat = new THREE.MeshStandardMaterial({
-    color: 0xfca5a5,
+    color: 0xff2222,
     emissive: 0xdc2626,
-    emissiveIntensity: 2.6,
+    emissiveIntensity: 3.2,
   });
 
-  [wallMat, floorMat, corrFloorMat, ceilingMat, steelMat, darkMetalMat, trussMat, cyanTubeMat, redLampMat].forEach((m) =>
+  [wallMat, floorMat, corrFloorMat, ceilingMat, steelMat, darkMetalMat, trussMat, propCrateMat, cyanTubeMat, redLampMat].forEach((m) =>
     disposables.push(m)
   );
 
@@ -204,22 +205,47 @@ export function buildLab09Level(
   // Overhead steel trusses
   [-3.5, 0, 3.5].forEach((z) => addTruss(11.6, 4.15, z));
 
-  // Chamber Lighting (Cold cyan overhead tube + Red emergency lamp over airlock)
+  // Chamber Lighting (Real practical hanging fluorescent island + Red caged emergency lamp)
   const chTube = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 0.18), cyanTubeMat);
   chTube.position.set(0, 4.28, 0.5);
   scene.add(chTube);
-  const chMainLight = new THREE.PointLight(0x7dd3fc, 2.4, 15, 1.4);
-  chMainLight.position.set(0, 3.9, 0.5);
+  const chMainLight = new THREE.PointLight(0xf1f5f9, 26, 16, 1.5);
+  chMainLight.position.set(0, 3.85, 0.5);
   chMainLight.castShadow = castShadow;
   scene.add(chMainLight);
-  addVolumetricCone(0, 4.2, 0.5, 0x38bdf8, 2.2, 3.6);
+  addVolumetricCone(0, 4.2, 0.5, 0xe4e4e7, 2.2, 3.6);
 
   const airlockRedLamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.25), redLampMat);
   airlockRedLamp.position.set(0, 3.62, -5.7);
   scene.add(airlockRedLamp);
-  const airlockRedLight = new THREE.PointLight(0xdc2626, 2.2, 8);
-  airlockRedLight.position.set(0, 3.4, -5.1);
+  const airlockRedLight = new THREE.PointLight(0xdc2626, 18, 10, 1.6);
+  airlockRedLight.position.set(0, 3.35, -5.1);
   scene.add(airlockRedLight);
+
+  // Grounded Industrial Props in Chamber (Gurney cot, stacked crates, steel drums, chair)
+  const gurney = new THREE.Group();
+  const gMat = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.14, 0.85), propCrateMat);
+  gMat.position.y = 0.82;
+  gurney.add(gMat);
+  [[-0.88, -0.35], [0.88, -0.35], [-0.88, 0.35], [0.88, 0.35]].forEach(([gx, gz]) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.82, 8), steelMat);
+    leg.position.set(gx, 0.41, gz);
+    gurney.add(leg);
+  });
+  gurney.position.set(-3.9, 0, 4.4);
+  gurney.rotation.y = 0.22;
+  scene.add(gurney);
+  addCollider(-5.0, 0, 3.8, -2.8, 1.0, 5.0);
+
+  const crate1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), propCrateMat);
+  crate1.position.set(4.5, 0.475, -4.4);
+  const crate2 = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 0.72), propCrateMat);
+  crate2.position.set(4.4, 1.31, -4.3);
+  crate2.rotation.y = 0.35;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.05, 16), darkMetalMat);
+  barrel.position.set(3.3, 0.525, -4.8);
+  scene.add(crate1, crate2, barrel);
+  addCollider(2.9, 0, -5.3, 5.1, 1.7, -3.8);
 
   // Red "KEEP CLEAR" Hazard Floor Circle in front of Airlock
   const hazardCircle = new THREE.Mesh(
@@ -317,10 +343,10 @@ export function buildLab09Level(
   }
   const accessCardMesh = new THREE.Mesh(
     new THREE.BoxGeometry(0.05, 0.22, 0.34),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    new THREE.MeshStandardMaterial({ color: 0xf4f4f5, emissive: 0xd4d4d8, emissiveIntensity: 0.65 })
   );
   accessCardMesh.position.set(-0.08, -0.25, 0.15);
-  const cardGlow = new THREE.PointLight(0x38bdf8, 1.6, 4.5);
+  const cardGlow = new THREE.PointLight(0xf4f4f5, 3.5, 3.2, 1.6);
   cardGlow.position.set(-0.45, -0.2, 0.15);
   ventGroup.add(accessCardMesh, cardGlow);
   ventGroup.position.set(5.76, 1.15, 3.2);
@@ -371,19 +397,27 @@ export function buildLab09Level(
   addWall(0.4, 3.8, 20, -2.8, 1.9, -16); // West corridor wall
   addWall(0.4, 3.8, 20, 2.8, 1.9, -16);  // East corridor wall
 
-  // Corridor trusses & flickering fluorescent tubes
+  // Corridor trusses & flickering practical island lights (darkness between them)
   const corrLights: THREE.PointLight[] = [];
   [-10, -16, -22].forEach((z) => {
     addTruss(5.4, 3.6, z);
     const tube = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.14), cyanTubeMat);
     tube.position.set(0, 3.68, z);
     scene.add(tube);
-    const lt = new THREE.PointLight(0x7dd3fc, 0.18, 9.5);
+    const lt = new THREE.PointLight(0xe4e4e7, 0.8, 11, 1.5);
     lt.position.set(0, 3.4, z);
     scene.add(lt);
     corrLights.push(lt);
-    addVolumetricCone(0, 3.65, z, 0x38bdf8, 1.4, 3.2);
+    addVolumetricCone(0, 3.65, z, 0xe4e4e7, 1.4, 3.2);
   });
+
+  // Grounded corridor crates & barrel props
+  const corrCrate = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), propCrateMat);
+  corrCrate.position.set(-2.0, 0.4, -18.5);
+  const corrBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 14), darkMetalMat);
+  corrBarrel.position.set(-1.9, 0.475, -19.6);
+  scene.add(corrCrate, corrBarrel);
+  addCollider(-2.5, 0, -20.1, -1.5, 1.0, -18.0);
 
   // Auxiliary Breaker Box (West wall)
   const breakerGroup = new THREE.Group();
@@ -585,25 +619,25 @@ export function buildLab09Level(
       // Wall drawing horror decal
       wallDecalMat.opacity = opts.wallDrawingVisible ? 0.55 : 0;
 
-      // Corridor & Chamber Lighting
-      const chamberIntensity = opts.lightsOut ? 0.12 : 2.4;
+      // Corridor & Chamber Lighting (physically scaled intensities for crisp monochrome light pools)
+      const chamberIntensity = opts.lightsOut ? 0.5 : 26;
       chMainLight.intensity = chamberIntensity;
-      breakerLedMat.color.setHex(opts.corridorLit ? 0x4ade80 : 0xf59e0b);
+      breakerLedMat.color.setHex(opts.corridorLit ? 0xe4e4e7 : 0xdc2626);
 
       corrLights.forEach((lt, idx) => {
-        const base = opts.lightsOut ? 0.05 : opts.corridorLit ? 1.85 : 0.16;
+        const base = opts.lightsOut ? 0.2 : opts.corridorLit ? 20 : 1.4;
         const flick =
           !opts.reducedMotion && opts.flashingEffects && Math.sin(elapsed * 14 + idx * 2.3) > 0.94
-            ? 0.35
+            ? 0.25
             : 1.0;
         lt.intensity = base * flick;
       });
 
       // Pulsing red emergency lights & electrical sparks
-      airlockRedLight.intensity = 1.6 + 0.7 * Math.sin(elapsed * 2.8);
-      coreRedLight.intensity = 2.8 + 0.9 * Math.sin(elapsed * 2.1);
+      airlockRedLight.intensity = opts.lightsOut ? 0.2 : 16 + 6 * Math.sin(elapsed * 2.8);
+      coreRedLight.intensity = opts.lightsOut ? 0.2 : 34 + 10 * Math.sin(elapsed * 2.1);
       sparkLight.intensity =
-        !opts.reducedMotion && Math.sin(elapsed * 27) > 0.82 ? 2.6 : 0.35;
+        !opts.reducedMotion && Math.sin(elapsed * 27) > 0.82 ? 18 : 1.5;
 
       // Rotating CCTV camera & reactor rings
       if (!opts.reducedMotion) {
