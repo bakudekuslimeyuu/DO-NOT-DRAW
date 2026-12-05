@@ -197,6 +197,11 @@ export function buildLab09Level(
   alcoveFloor.position.set(7.6, 0, -0.5);
   scene.add(alcoveFloor);
 
+  // Dramatic overhead spotlight inside the Observation Alcove so the 3D Soaker is clearly visible through the glass
+  const alcoveLight = new THREE.PointLight(0xe4e4e7, 24, 9, 1.4);
+  alcoveLight.position.set(7.2, 3.6, -0.5);
+  scene.add(alcoveLight);
+
   // North wall split around Circular Airlock Door (x: -1.8 to +1.8)
   addWall(4.2, 4.4, 0.4, -3.9, 2.2, -6.0);
   addWall(4.2, 4.4, 0.4, 3.9, 2.2, -6.0);
