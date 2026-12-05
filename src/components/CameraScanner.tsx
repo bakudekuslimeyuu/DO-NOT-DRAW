@@ -128,7 +128,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       style={{
         width: '100%',
         maxWidth: 740,
-        padding: 24,
+        maxHeight: '92vh',
+        overflowY: 'auto',
+        padding: 20,
         borderColor: 'rgba(56, 189, 248, 0.4)',
         position: 'relative',
       }}
@@ -161,11 +163,12 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         style={{
           position: 'relative',
           width: '100%',
-          aspectRatio: '16 / 10',
+          aspectRatio: '16 / 9',
+          maxHeight: '44vh',
           background: '#020305',
           border: '1px solid rgba(255,255,255,0.16)',
           overflow: 'hidden',
-          marginBottom: 14,
+          marginBottom: 12,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

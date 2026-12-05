@@ -26,7 +26,7 @@ import type {
   RoomId,
 } from '../shared/types.js';
 
-const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const REQUEST_TIMEOUT_MS = 24000;
 
 function getApiKey(): string | null {

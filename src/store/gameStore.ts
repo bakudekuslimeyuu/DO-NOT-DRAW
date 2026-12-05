@@ -169,7 +169,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   serverHealth: {
     ok: true,
     geminiConfigured: false,
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.5-flash-lite',
     offlineSampleMode: true,
   },
   cameraStatus: 'unknown',
