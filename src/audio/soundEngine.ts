@@ -385,6 +385,229 @@ class HorrorSoundEngine {
    * THE SOAKER absorbs sound: as it gets closer (< 12m), ambience muffles down via lowpass.
    * Sudden muffled silence warns the player it is right near them.
    */
+  // ---------------------------------------------------------------------------
+  // DANGER MUSIC — procedural score that swells as the Soaker gets closer.
+  // Layers: dissonant low drone, heartbeat (speeds up with proximity), shrill
+  // tremolo strings (close range), and a pounding pulse while it is chasing.
+  // ---------------------------------------------------------------------------
+  private dangerBus: GainNode | null = null;
+  private dangerFilter: BiquadFilterNode | null = null;
+  private droneGain: GainNode | null = null;
+  private stringsGain: GainNode | null = null;
+  private dangerNodes: AudioScheduledSourceNode[] = [];
+  private dangerTimer: ReturnType<typeof setInterval> | null = null;
+  private nextBeatAt = 0;
+  private nextPulseAt = 0;
+  private dangerLevel = 0; // 0..1 proximity
+  private dangerChasing = false;
+  private noiseBuffer: AudioBuffer | null = null;
+
+  private getNoiseBuffer(): AudioBuffer | null {
+    if (!this.ctx) return null;
+    if (!this.noiseBuffer) {
+      const len = Math.floor(this.ctx.sampleRate * 0.5);
+      this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    return this.noiseBuffer;
+  }
+
+  private ensureDangerMusic() {
+    if (!this.ctx || !this.masterGain || this.dangerBus) return;
+    const ctx = this.ctx;
+
+    this.dangerBus = ctx.createGain();
+    this.dangerBus.gain.value = 0;
+    this.dangerFilter = ctx.createBiquadFilter();
+    this.dangerFilter.type = 'lowpass';
+    this.dangerFilter.frequency.value = 600;
+    this.dangerFilter.connect(this.dangerBus);
+    this.dangerBus.connect(this.masterGain);
+
+    // 1. Dissonant low drone: root + minor second + tritone, slowly beating.
+    this.droneGain = ctx.createGain();
+    this.droneGain.gain.value = 0;
+    this.droneGain.connect(this.dangerFilter);
+    for (const [freq, detune] of [[55, -6], [58.27, 5], [77.78, -3]] as const) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = freq;
+      osc.detune.value = detune;
+      const g = ctx.createGain();
+      g.gain.value = 0.22;
+      osc.connect(g);
+      g.connect(this.droneGain);
+      osc.start();
+      this.dangerNodes.push(osc);
+    }
+
+    // 2. Shrill tremolo strings (minor second up high), only at close range.
+    this.stringsGain = ctx.createGain();
+    this.stringsGain.gain.value = 0;
+    const tremolo = ctx.createGain();
+    tremolo.gain.value = 0.5;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 7.5;
+    const lfoDepth = ctx.createGain();
+    lfoDepth.gain.value = 0.5;
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(tremolo.gain);
+    lfo.start();
+    this.dangerNodes.push(lfo);
+    for (const freq of [880, 932.33, 1244.5]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const vib = ctx.createOscillator();
+      vib.frequency.value = 5 + Math.random() * 2;
+      const vibDepth = ctx.createGain();
+      vibDepth.gain.value = 6;
+      vib.connect(vibDepth);
+      vibDepth.connect(osc.detune);
+      osc.connect(tremolo);
+      osc.start();
+      vib.start();
+      this.dangerNodes.push(osc, vib);
+    }
+    tremolo.connect(this.stringsGain);
+    // Strings bypass the lowpass so they cut through when it's on top of you.
+    this.stringsGain.connect(this.dangerBus);
+
+    // 3 + 4. Heartbeat and chase pulse are scheduled just ahead of time.
+    this.nextBeatAt = ctx.currentTime + 0.1;
+    this.nextPulseAt = ctx.currentTime + 0.1;
+    this.dangerTimer = setInterval(() => this.scheduleDangerHits(), 60);
+  }
+
+  private scheduleDangerHits() {
+    if (!this.ctx || !this.dangerFilter || !this.dangerBus) return;
+    const ctx = this.ctx;
+    const horizon = ctx.currentTime + 0.25;
+    if (this.dangerLevel < 0.03) {
+      this.nextBeatAt = Math.max(this.nextBeatAt, ctx.currentTime);
+      this.nextPulseAt = Math.max(this.nextPulseAt, ctx.currentTime);
+      return;
+    }
+
+    // Heartbeat: 55 bpm far away -> ~150 bpm on top of you / while chased.
+    const bpm = 55 + this.dangerLevel * 80 + (this.dangerChasing ? 20 : 0);
+    while (this.nextBeatAt < horizon) {
+      const vol = 0.35 + this.dangerLevel * 0.65;
+      this.playHeartThump(this.nextBeatAt, vol);
+      this.playHeartThump(this.nextBeatAt + 0.17, vol * 0.65);
+      this.nextBeatAt += 60 / bpm;
+    }
+
+    // Chase pulse: pounding low hits + noise ticks on eighth notes.
+    if (this.dangerChasing) {
+      const step = 60 / 150 / 2;
+      let i = 0;
+      while (this.nextPulseAt < horizon) {
+        this.playChaseHit(this.nextPulseAt, i % 2 === 0);
+        this.nextPulseAt += step;
+        i++;
+      }
+    } else {
+      this.nextPulseAt = Math.max(this.nextPulseAt, ctx.currentTime);
+    }
+  }
+
+  private playHeartThump(at: number, vol: number) {
+    if (!this.ctx || !this.dangerFilter) return;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(72, at);
+    osc.frequency.exponentialRampToValueAtTime(38, at + 0.14);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.9 * vol, at + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+    osc.connect(g);
+    g.connect(this.dangerFilter);
+    osc.start(at);
+    osc.stop(at + 0.22);
+  }
+
+  private playChaseHit(at: number, accent: boolean) {
+    if (!this.ctx || !this.dangerBus) return;
+    const buf = this.getNoiseBuffer();
+    if (!buf) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = accent ? 180 : 2400;
+    bp.Q.value = accent ? 1.2 : 6;
+    const g = this.ctx.createGain();
+    const peak = accent ? 0.5 : 0.12;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(peak, at + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + (accent ? 0.18 : 0.05));
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.dangerBus);
+    src.start(at);
+    src.stop(at + 0.2);
+  }
+
+  /**
+   * Call every frame with the monster's distance. Music fades in from ~18 m,
+   * is full on within ~3 m, and is silenced while paused or during a jumpscare
+   * (the jumpscare has its own sound design and needs silence before it).
+   */
+  public setMonsterThreat(
+    distanceMeters: number,
+    opts: { chasing: boolean; paused: boolean; ducked: boolean }
+  ) {
+    if (!this.ctx || !this.masterGain) return;
+    this.ensureDangerMusic();
+    if (!this.dangerBus || !this.droneGain || !this.stringsGain || !this.dangerFilter) return;
+
+    const raw = Math.max(0, Math.min(1, (18 - distanceMeters) / 15));
+    const level = opts.paused || opts.ducked ? 0 : Math.max(raw, opts.chasing ? 0.6 : 0);
+    this.dangerLevel = level;
+    this.dangerChasing = opts.chasing && !opts.paused && !opts.ducked;
+
+    const now = this.ctx.currentTime;
+    const fade = opts.ducked ? 0.05 : 0.6;
+    const vol = Math.min(1, this.settings.sfxVolume);
+    this.dangerBus.gain.setTargetAtTime(level > 0 ? 0.55 * vol : 0, now, fade);
+    this.droneGain.gain.setTargetAtTime(level * 0.35, now, fade);
+    this.stringsGain.gain.setTargetAtTime(Math.max(0, (level - 0.45) / 0.55) * 0.09, now, fade);
+    this.dangerFilter.frequency.setTargetAtTime(300 + level * 1500, now, 0.4);
+  }
+
+  /** Silence and tear down the danger music (leaving the 3D level). */
+  public stopDangerMusic() {
+    if (this.dangerTimer) {
+      clearInterval(this.dangerTimer);
+      this.dangerTimer = null;
+    }
+    const nodes = this.dangerNodes;
+    const bus = this.dangerBus;
+    this.dangerNodes = [];
+    this.dangerBus = null;
+    this.dangerFilter = null;
+    this.droneGain = null;
+    this.stringsGain = null;
+    this.dangerLevel = 0;
+    this.dangerChasing = false;
+    if (this.ctx && bus) {
+      bus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.2);
+      setTimeout(() => {
+        nodes.forEach((n) => {
+          try {
+            n.stop();
+          } catch {
+            /* already stopped */
+          }
+        });
+        bus.disconnect();
+      }, 1200);
+    }
+  }
+
   public setSoundAbsorption(distanceMeters: number) {
     if (!this.ctx || !this.ambientFilter || !this.ambientGain) return;
     const proximity = Math.max(0, Math.min(1, 1 - distanceMeters / 12));

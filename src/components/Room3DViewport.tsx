@@ -553,6 +553,8 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
       // Update Solid 3D Monster + Splittable Mouth Rig
       if (monster3d) {
         if (scare.active && scare.sequence) {
+          // Cut the danger music so the jumpscare gets its silence + stingers.
+          soundEngine.setMonsterThreat(0, { chasing: false, paused: false, ducked: true });
           if (scare.sequence === 'WINDOW_SLAM') {
             // Slam against the observation window glass!
             const winPos = new THREE.Vector3(6.15 + Math.max(0, scare.monsterDistance - 2.1), 0, -0.5);
@@ -576,6 +578,11 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
           );
 
           soundEngine.setSoundAbsorption(aiRes.distanceToPlayer);
+          soundEngine.setMonsterThreat(aiRes.distanceToPlayer, {
+            chasing: monster3d.aiState === 'chasing',
+            paused: uiBlockingRef.current,
+            ducked: false,
+          });
 
           if (aiRes.distanceToPlayer < 12 && elapsed - lastMonsterCue > 4.2) {
             lastMonsterCue = elapsed;
@@ -592,8 +599,11 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
         }
       }
 
-      // Push scare overlay state at ~30Hz only when active
-      if (scare.active && elapsed - lastOverlayPush > 0.033) {
+      // Push scare overlay state at ~30Hz only while the sequence is still running.
+      // On its final frame update() returns an active frame but has already finished
+      // (and cleared the overlay in onComplete), so check the director, not the frame,
+      // or the last black/static frame would get stuck on screen forever.
+      if (scare.active && scareDirector.isActive() && elapsed - lastOverlayPush > 0.033) {
         lastOverlayPush = elapsed;
         setScareOverlay({
           fadeBlack: scare.fadeBlack,
@@ -642,6 +652,7 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
 
     return () => {
       cancelAnimationFrame(frameId);
+      soundEngine.stopDangerMusic();
       setHoveredOutline(null);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
