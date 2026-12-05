@@ -75,7 +75,7 @@ export const MonsterReveal: React.FC = () => {
           alignItems: 'center',
         }}
       >
-        {/* Left: Player's Actual Isolated Monster Drawing */}
+        {/* Left: ECHO Android Portrait (keeps the mutated villain hidden until the 3D encounter!) */}
         <div
           style={{
             position: 'relative',
@@ -92,29 +92,27 @@ export const MonsterReveal: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
             overflow: 'hidden',
-            padding: 16,
           }}
         >
-          {spriteUrl && (
-            <img
-              src={spriteUrl}
-              alt={monster.name}
-              className={
-                breachStage === 'BREACH' && !settings.reducedMotion
-                  ? 'animate-breathe'
-                  : undefined
-              }
-              style={{
-                maxWidth: '90%',
-                maxHeight: '90%',
-                objectFit: 'contain',
-                filter:
-                  breachStage === 'BREACH'
-                    ? `drop-shadow(0 0 22px ${monster.visualEffects.glowColor}) contrast(1.35)`
-                    : 'drop-shadow(0 0 10px rgba(56,189,248,0.4))',
-              }}
-            />
-          )}
+          <img
+            src="/assets/echo_avatar.png"
+            alt="ECHO — LAB-09 AI"
+            className={
+              breachStage === 'BREACH' && !settings.reducedMotion
+                ? 'animate-flicker'
+                : undefined
+            }
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              filter:
+                breachStage === 'BREACH'
+                  ? 'contrast(1.25) saturate(1.1) sepia(0.35) hue-rotate(-45deg)'
+                  : 'contrast(1.1) brightness(0.95)',
+              transition: 'filter 0.5s ease',
+            }}
+          />
           <div
             style={{
               position: 'absolute',
@@ -125,11 +123,11 @@ export const MonsterReveal: React.FC = () => {
               justifyContent: 'space-between',
               fontSize: 10,
               color: breachStage === 'BREACH' ? '#fca5a5' : '#7dd3fc',
-              background: 'rgba(0,0,0,0.7)',
+              background: 'rgba(0,0,0,0.78)',
               padding: '4px 8px',
             }}
           >
-            <span>SOURCE: SUBJECT PAPER SCAN</span>
+            <span>LIVE FEED: ECHO // LAB-09 AI</span>
             <span>{monster.isOfflineSample ? 'OFFLINE SAMPLE' : 'GEMINI LIVE'}</span>
           </div>
         </div>
