@@ -225,11 +225,17 @@ export interface EndGameNarrative {
   isOfflineSample?: boolean;
 }
 
+export type GraphicsPreset = 'LOW' | 'MEDIUM' | 'HIGH';
+
 export interface SettingsState {
   masterVolume: number; // 0 - 1
   voiceVolume: number; // 0 - 1
   sfxVolume: number; // 0 - 1
   horrorIntensity: HorrorIntensity;
+  graphicsQuality: GraphicsPreset;
+  mouseSensitivity: number; // 0.3 - 2.0
+  invertY: boolean;
+  railMode: boolean; // Click-to-move viewpoints for accessibility
   jumpscaresEnabled: boolean;
   flashingEffects: boolean;
   reducedMotion: boolean;

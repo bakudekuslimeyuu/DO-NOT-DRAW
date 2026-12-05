@@ -48,6 +48,8 @@ export const HUD: React.FC<HUDProps> = ({
   const timeRemainingSeconds = useGameStore((s) => s.timeRemainingSeconds);
   const threatLevel = useGameStore((s) => s.threatLevel);
   const stability = useGameStore((s) => s.stability);
+  const stamina = useGameStore((s) => s.stamina);
+  const isCrouching = useGameStore((s) => s.isCrouching);
   const inkEnergy = useGameStore((s) => s.inkEnergy);
   const shieldActive = useGameStore((s) => s.shieldActive);
   const inventory = useGameStore((s) => s.inventory);
@@ -142,6 +144,7 @@ export const HUD: React.FC<HUDProps> = ({
             {[
               { label: 'THREAT', value: threatLevel, color: threatLevel > 70 ? '#ef4444' : '#f59e0b' },
               { label: shieldActive ? 'STABILITY (WARD)' : 'STABILITY', value: stability, color: stability < 35 ? '#ef4444' : '#38bdf8' },
+              { label: isCrouching ? 'STAMINA (CROUCH)' : 'STAMINA', value: stamina, color: '#4ade80' },
               { label: 'INK ENERGY', value: inkEnergy, color: '#eab308' },
             ].map((bar) => (
               <div key={bar.label}>

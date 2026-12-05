@@ -122,6 +122,51 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
           ))}
         </div>
 
+        {/* Graphics Preset & Controls */}
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ fontSize: 12, color: '#fde047', marginBottom: 8 }}>3D GRAPHICS PRESET & CONTROLS</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
+            {(['LOW', 'MEDIUM', 'HIGH'] as const).map((preset) => {
+              const active = settings.graphicsQuality === preset;
+              return (
+                <button
+                  key={preset}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    updateSettings({ graphicsQuality: preset });
+                  }}
+                  style={{
+                    padding: '8px',
+                    background: active ? 'rgba(14, 42, 68, 0.72)' : 'rgba(15, 17, 22, 0.85)',
+                    border: active ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.12)',
+                    color: active ? '#fff' : '#a1a1aa',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  {preset}
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ marginBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
+              <span>Mouse Look Sensitivity</span>
+              <span style={{ color: '#7dd3fc' }}>{settings.mouseSensitivity.toFixed(1)}x</span>
+            </div>
+            <input
+              type="range"
+              min={0.3}
+              max={2.0}
+              step={0.1}
+              value={settings.mouseSensitivity}
+              onChange={(e) => updateSettings({ mouseSensitivity: parseFloat(e.target.value) })}
+              style={{ width: '100%', accentColor: '#38bdf8' }}
+            />
+          </div>
+        </div>
+
         {/* Safety & Accessibility Toggles */}
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontSize: 12, color: '#86efac' }}>
@@ -134,6 +179,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
               { label: 'Reduced Motion', key: 'reducedMotion' as const },
               { label: 'ECHO Subtitles', key: 'subtitlesEnabled' as const },
               { label: 'Untimed Mode (No Timer)', key: 'untimedMode' as const },
+              { label: 'Invert Mouse Y-Axis', key: 'invertY' as const },
+              { label: 'Click-to-Move Rail Mode', key: 'railMode' as const },
             ].map((toggle) => (
               <label
                 key={toggle.key}

@@ -12,6 +12,10 @@ class HorrorSoundEngine {
     voiceVolume: 0.85,
     sfxVolume: 0.75,
     horrorIntensity: 'NORMAL',
+    graphicsQuality: 'MEDIUM',
+    mouseSensitivity: 1.0,
+    invertY: false,
+    railMode: false,
     jumpscaresEnabled: true,
     flashingEffects: true,
     reducedMotion: false,
@@ -238,6 +242,67 @@ class HorrorSoundEngine {
     });
 
     this.playGlitch();
+  }
+
+  public updateListener(x: number, y: number, z: number, fwdX: number, fwdZ: number) {
+    if (!this.ctx) return;
+    const l = this.ctx.listener;
+    if (l.positionX) {
+      l.positionX.value = x;
+      l.positionY.value = y;
+      l.positionZ.value = z;
+      l.forwardX.value = fwdX;
+      l.forwardY.value = 0;
+      l.forwardZ.value = fwdZ;
+      l.upX.value = 0;
+      l.upY.value = 1;
+      l.upZ.value = 0;
+    }
+  }
+
+  public playFootstep(sprinting: boolean, crouching: boolean) {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    const baseFreq = sprinting ? 105 : crouching ? 65 : 85;
+    osc.frequency.setValueAtTime(baseFreq + Math.random() * 14, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.08);
+    const vol = sprinting ? 0.14 : crouching ? 0.035 : 0.075;
+    gain.gain.setValueAtTime(this.getSfxGain(vol), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.095);
+  }
+
+  public playSpatialMonsterCue(x: number, y: number, z: number) {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const panner = this.ctx.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = 2.0;
+    panner.maxDistance = 22.0;
+    panner.positionX.value = x;
+    panner.positionY.value = y;
+    panner.positionZ.value = z;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(68, now);
+    osc.frequency.linearRampToValueAtTime(46, now + 0.42);
+    gain.gain.setValueAtTime(this.getSfxGain(0.16), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+    osc.connect(gain);
+    gain.connect(panner);
+    panner.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.46);
   }
 
   public speakEcho(text: string) {

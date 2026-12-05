@@ -46,6 +46,8 @@ interface GameStoreState {
   inventory: InventoryItem[];
   inkEnergy: number;
   stability: number;
+  stamina: number;
+  isCrouching: boolean;
   threatLevel: number;
   shieldActive: boolean;
 
@@ -103,6 +105,8 @@ interface GameStoreState {
   triggerJumpscare: (style?: JumpscareTrigger['style'], caption?: string) => void;
   clearJumpscare: () => void;
   setTimerPaused: (paused: boolean) => void;
+  setStamina: (stamina: number, isCrouching: boolean) => void;
+  syncRoomFromPosition: (room: RoomId) => void;
   tickSecond: () => void;
   updateSettings: (partial: Partial<SettingsState>) => void;
   executeGameAction: (action: GameAction) => { ok: boolean; message: string };
@@ -117,6 +121,10 @@ const DEFAULT_SETTINGS: SettingsState = {
   voiceVolume: 0.85,
   sfxVolume: 0.75,
   horrorIntensity: 'NORMAL',
+  graphicsQuality: 'MEDIUM',
+  mouseSensitivity: 1.0,
+  invertY: false,
+  railMode: false,
   jumpscaresEnabled: true,
   flashingEffects: true,
   reducedMotion: false,
@@ -131,6 +139,8 @@ function createInitialPlayState(demoMode: boolean) {
     inventory: [] as InventoryItem[],
     inkEnergy: 100,
     stability: 100,
+    stamina: 100,
+    isCrouching: false,
     threatLevel: demoMode ? 25 : 10,
     shieldActive: false,
     monsterProfile: null as MonsterProfile | null,
@@ -301,6 +311,26 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   clearJumpscare: () => set({ activeJumpscare: null }),
 
   setTimerPaused: (timerPaused) => set({ timerPaused }),
+
+  setStamina: (stamina, isCrouching) => set({ stamina, isCrouching }),
+
+  syncRoomFromPosition: (room) => {
+    const state = get();
+    if (state.currentRoom === room) return;
+    const nextLighting: LightingState =
+      room === 'observation_corridor' && !state.completedPuzzles.includes('puzzle_dark_corridor')
+        ? 'DARK'
+        : room === 'imagination_core'
+        ? 'EMERGENCY_RED'
+        : state.lighting === 'FLASHLIGHT'
+        ? 'FLASHLIGHT'
+        : 'NORMAL';
+    set({
+      currentRoom: room,
+      lighting: nextLighting,
+      currentObjective: ROOMS[room].defaultObjective,
+    });
+  },
 
   tickSecond: () => {
     const state = get();

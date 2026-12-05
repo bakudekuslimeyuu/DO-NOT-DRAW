@@ -49,6 +49,7 @@ export const GameSession: React.FC = () => {
   const [scannerMode, setScannerMode] = useState<'NONE' | 'OBJECT' | 'SKETCH_TOOL' | 'SKETCH_COMPANION'>('NONE');
   const [showEcho, setShowEcho] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showPause, setShowPause] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Risk/Reward confirmation modal state before committing a scanned object or sketchbook item
@@ -61,11 +62,16 @@ export const GameSession: React.FC = () => {
     image: string;
   } | null>(null);
 
-  // Pause timer while scanning or viewing settings
+  // Pause timer while scanning, paused, or viewing settings
   useEffect(() => {
-    const paused = scannerMode !== 'NONE' || showSettings || Boolean(pendingObject) || Boolean(pendingSketch);
+    const paused =
+      scannerMode !== 'NONE' ||
+      showSettings ||
+      showPause ||
+      Boolean(pendingObject) ||
+      Boolean(pendingSketch);
     setTimerPaused(paused);
-  }, [scannerMode, showSettings, pendingObject, pendingSketch, setTimerPaused]);
+  }, [scannerMode, showSettings, showPause, pendingObject, pendingSketch, setTimerPaused]);
 
   // Quick hotkeys [1] Scan Object, [2] Sketchbook, [3] ECHO, [I] Inventory
   useEffect(() => {
@@ -351,6 +357,7 @@ export const GameSession: React.FC = () => {
       scannerMode !== 'NONE' ||
       showEcho ||
       showSettings ||
+      showPause ||
       drawerOpen ||
       pendingObject ||
       pendingSketch
@@ -358,7 +365,11 @@ export const GameSession: React.FC = () => {
 
   return (
     <>
-      <Room3DViewport onSelectHotspot={setSelectedHotspot} uiBlocking={uiBlocking} />
+      <Room3DViewport
+        onSelectHotspot={setSelectedHotspot}
+        onRequestPause={() => setShowPause(true)}
+        uiBlocking={uiBlocking}
+      />
 
       <HUD
         drawerOpen={drawerOpen}
@@ -574,6 +585,59 @@ export const GameSession: React.FC = () => {
 
       {showEcho && <EchoTerminal onClose={() => setShowEcho(false)} />}
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+
+      {/* ESC Pause Menu */}
+      {showPause && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 95,
+            background: 'rgba(2, 3, 6, 0.84)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+        >
+          <div className="lab-panel-red" style={{ width: '100%', maxWidth: 400, padding: 28, textAlign: 'center' }}>
+            <div style={{ fontSize: 11, color: '#ef4444', letterSpacing: '0.24em' }}>LAB-09 // PAUSED</div>
+            <h2 className="font-display" style={{ fontSize: 44, color: '#f4f4f5', margin: '6px 0 20px' }}>
+              EXPERIMENT PAUSED
+            </h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button
+                className="lab-btn lab-btn-primary"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setShowPause(false);
+                }}
+              >
+                RESUME EXPERIMENT
+              </button>
+              <button
+                className="lab-btn"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setShowPause(false);
+                  setShowSettings(true);
+                }}
+              >
+                SETTINGS & GRAPHICS PRESET
+              </button>
+              <button
+                className="lab-btn lab-btn-danger"
+                onClick={() => {
+                  soundEngine.playClick();
+                  useGameStore.getState().resetToTitle();
+                }}
+              >
+                EXIT TO TITLE
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };
