@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Play, Zap, Settings, HelpCircle, Volume2, AlertTriangle, Radio } from 'lucide-react';
+import { Play, Volume2, AlertTriangle, Radio } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import { soundEngine } from '../audio/soundEngine';
 import type { HorrorIntensity } from '../../shared/types';
-import { SettingsModal } from './SettingsModal';
-import { HowToPlayModal } from './HowToPlayModal';
 
 export const TitleScreen: React.FC = () => {
   const startNewGame = useGameStore((s) => s.startNewGame);
@@ -12,8 +10,6 @@ export const TitleScreen: React.FC = () => {
   const updateSettings = useGameStore((s) => s.updateSettings);
   const serverHealth = useGameStore((s) => s.serverHealth);
 
-  const [showSettings, setShowSettings] = useState(false);
-  const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [silhouetteVisible, setSilhouetteVisible] = useState(false);
   const [corruptedFlash, setCorruptedFlash] = useState<string | null>(null);
@@ -186,38 +182,6 @@ export const TitleScreen: React.FC = () => {
             <Play size={17} /> BEGIN EXPERIMENT
           </button>
 
-          <button
-            className="lab-btn lab-btn-primary"
-            style={{ padding: '14px 24px', fontSize: 14 }}
-            onClick={() => {
-              soundEngine.playClick();
-              startNewGame(true);
-            }}
-          >
-            <Zap size={16} /> DEMO MODE (90s)
-          </button>
-
-          <button
-            className="lab-btn"
-            style={{ padding: '14px 20px' }}
-            onClick={() => {
-              soundEngine.playClick();
-              setShowHowToPlay(true);
-            }}
-          >
-            <HelpCircle size={15} /> HOW TO PLAY
-          </button>
-
-          <button
-            className="lab-btn"
-            style={{ padding: '14px 20px' }}
-            onClick={() => {
-              soundEngine.playClick();
-              setShowSettings(true);
-            }}
-          >
-            <Settings size={15} /> SETTINGS
-          </button>
         </div>
 
         {/* Quick Intensity Selector */}
@@ -270,14 +234,12 @@ export const TitleScreen: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <AlertTriangle size={15} color="#f59e0b" />
           <span>
-            <strong>CONTENT WARNING:</strong> Psychological horror imagery, sudden audio cues, controlled jumpscares, and optional flashing effects. Adjust intensity or disable effects in Settings at any time.
+            <strong>CONTENT WARNING:</strong> Psychological horror imagery, sudden audio cues, controlled jumpscares, and optional flashing effects. Adjust intensity below, or disable effects from the pause menu (Esc) at any time.
           </span>
         </div>
         <span style={{ color: '#52525b', whiteSpace: 'nowrap' }}>POWERED BY GOOGLE GEMINI</span>
       </div>
 
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
-      {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
     </div>
   );
 };
