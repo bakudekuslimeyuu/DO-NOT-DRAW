@@ -91,6 +91,15 @@ class HorrorSoundEngine {
     this.isAmbientRunning = true;
   }
 
+  /** Mute all procedural audio while an ending video plays (the video has its own soundtrack). */
+  public setCutsceneMute(muted: boolean) {
+    this.stopEcho();
+    this.stopDangerMusic();
+    if (!this.ctx || !this.masterGain) return;
+    const target = muted ? 0 : Math.min(0.8, this.settings.masterVolume);
+    this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15);
+  }
+
   public setThreatTension(threatLevel: number) {
     if (!this.ctx || !this.ambientGain || !this.ambientOsc2) return;
     const normalized = Math.max(0, Math.min(1, threatLevel / 100));

@@ -415,7 +415,8 @@ export const Room3DViewport: React.FC<Room3DViewportProps> = ({
             if (req.sequence === 'MAIN_LUNGE' || req.sequence === 'BEHIND_YOU') {
               useGameStore.getState().addDialogue('ECHO', 'It remembers who drew it.');
               if (applyDamage) {
-                useGameStore.getState().executeGameAction({ type: 'REDUCE_STABILITY', value: 26 });
+                // One catch = one heart (HUD hearts: >66 / >33 / >0), so the 3rd catch ends the run.
+                useGameStore.getState().executeGameAction({ type: 'REDUCE_STABILITY', value: 34 });
               }
             }
           },
