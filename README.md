@@ -18,7 +18,7 @@ To survive, explore three interconnected sectors, improvise with lab equipment, 
   1. **The Containment Chamber** — Find the key in the vent and unlock the airlock.
   2. **The Observation Corridor** — Collect a fuel can from the Supply Locker and start the Backup Generator.
   3. **The Imagination Core** — Solve a short number pattern and enter the code at the exit.
-- **ECHO — Context-Aware AI Antagonist**: Conversational CRT terminal with Web Speech API voice input and synthesized ECHO voice output, remembering your monster’s anatomy, scanned objects, and room progress.
+- **ECHO — Context-Aware AI Antagonist**: Hold T during gameplay to talk, then release it to send. Echo replies aloud with in-game subtitles.
 - **Adaptive Horror Director & Controlled Jumpscares**: Paced horror events with cooldowns, intensity modes (`LOW`, `NORMAL`, `NIGHTMARE`), and full accessibility controls (disable jumpscares, disable flashing effects, reduced motion, subtitles, untimed mode, and optional voice input and text chat).
 - **Buildathon Demo Mode (60–90s)**: Streamlined showcase flow jumping straight into monster drawing, breach reveal, the key, fuel, and keypad missions, and escape.
 - **Personalized End-Game Report & Monster Card PNG Export**: Displays your survival telemetry, ECHO’s final log, and exports a shareable PNG containment card featuring your drawn creature.
@@ -86,7 +86,7 @@ DO-NOT-DRAW/
     │   └── api.ts           # Typed frontend API client
     ├── data/rooms.ts        # 3 horror sectors, hotspots, clues, and puzzle metadata
     └── components/          # Title, Calibration, Opening, CameraScanner, MonsterReveal,
-                             # RoomViewport, HUD, EchoTerminal, JumpscareOverlay, EndGameReport
+                             # RoomViewport, HUD, push-to-talk, JumpscareOverlay, EndGameReport
 ```
 
 ### AI Safety & Determinism

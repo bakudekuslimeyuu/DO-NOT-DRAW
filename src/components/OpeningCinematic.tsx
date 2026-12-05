@@ -20,7 +20,6 @@ const ECHO_LINES = [
 
 export const OpeningCinematic: React.FC = () => {
   const setPhase = useGameStore((s) => s.setPhase);
-  const addDialogue = useGameStore((s) => s.addDialogue);
 
   const [bootIndex, setBootIndex] = useState(0);
   const [lineIndex, setLineIndex] = useState(-1);
@@ -54,7 +53,6 @@ export const OpeningCinematic: React.FC = () => {
 
   const proceedToDraw = () => {
     soundEngine.playClick();
-    addDialogue('ECHO', "Use the sketchpad to draw a creature. Don't worry. It's only a drawing.");
     setPhase('DRAW_MONSTER');
   };
 

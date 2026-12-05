@@ -45,7 +45,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#fca5a5', fontWeight: 700, marginBottom: 4 }}>
               <Pencil size={15} /> 1. DRAW THE NIGHTMARE
             </div>
-            Hold a physical hand-drawn creature up to your webcam (or upload an image). Google Gemini analyzes your drawing’s eyes, limbs, wings, and teeth to forge a personalized monster with matching abilities—and brings your actual sketch into LAB-09.
+            Draw on the sketchpad or select Use Default, then submit your creature.
           </div>
 
           <div style={{ padding: 14, border: '1px solid rgba(56,189,248,0.3)', background: 'rgba(14,42,68,0.2)' }}>
@@ -57,16 +57,16 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
 
           <div style={{ padding: 14, border: '1px solid rgba(250,204,21,0.3)', background: 'rgba(66,42,10,0.2)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#fde047', fontWeight: 700, marginBottom: 4 }}>
-              <Shield size={15} /> 3. THE FORBIDDEN SKETCHBOOK & INK ENERGY
+              <Shield size={15} /> 3. HIDE FROM INSPECTIONS
             </div>
-            You begin with <strong>100 Ink Energy</strong>. Draw tools, shields, lights, or even a loyal <strong>Companion Creature</strong> on the sketchpad and materialize them. Manage your Ink carefully—overpowered shortcuts are rejected or rebalanced by LAB-09.
+            Every 15 seconds the Soaker gives you three seconds to hide. Press E near a cyan-marked closet or box and stay inside for the five-second inspection. Press E again when it’s safe to leave.
           </div>
 
           <div style={{ padding: 14, border: '1px solid rgba(74,222,128,0.3)', background: 'rgba(10,46,24,0.2)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#86efac', fontWeight: 700, marginBottom: 4 }}>
-              <Radio size={15} /> 4. TALK TO ECHO & UNLOCK 4 ENDINGS
+              <Radio size={15} /> 4. TALK TO ECHO
             </div>
-            Speak or type to ECHO through the lab terminal. Explore all three sectors—Containment Chamber, Observation Corridor, and Imagination Core—to achieve <strong>Containment</strong>, <strong>Escape</strong>, or uncover <strong>The Truth</strong>.
+            Hold T while you speak to Echo, then release it to send. Her reply appears in the game as subtitles.
           </div>
         </div>
 

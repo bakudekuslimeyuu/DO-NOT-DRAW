@@ -46,6 +46,7 @@ interface GameStoreState {
   inventory: InventoryItem[];
   inkEnergy: number;
   stability: number;
+  lives: number;
   stamina: number;
   isCrouching: boolean;
   noiseLevel: number; // 0..1
@@ -77,6 +78,7 @@ interface GameStoreState {
   timeRemainingSeconds: number;
   totalDurationSeconds: number;
   timerPaused: boolean;
+  inspectionCatchInProgress: boolean;
 
   // Narrative & Events
   dialogueHistory: EchoDialogueEntry[];
@@ -119,6 +121,7 @@ interface GameStoreState {
   consumePendingScare: () => void;
   syncRoomFromPosition: (room: RoomId) => void;
   tickSecond: () => void;
+  loseInspectionLife: () => void;
   updateSettings: (partial: Partial<SettingsState>) => void;
   executeGameAction: (action: GameAction) => { ok: boolean; message: string };
   logScannedObject: (name: string) => void;
@@ -145,6 +148,8 @@ const DEFAULT_SETTINGS: SettingsState = {
   untimedMode: false,
 };
 
+const MISSION_DURATION_SECONDS = 120;
+
 function createInitialPlayState(demoMode: boolean) {
   return {
     currentRoom: 'containment_chamber' as RoomId,
@@ -152,6 +157,7 @@ function createInitialPlayState(demoMode: boolean) {
     inventory: [] as InventoryItem[],
     inkEnergy: 100,
     stability: 100,
+    lives: 3,
     stamina: 100,
     isCrouching: false,
     noiseLevel: 0,
@@ -174,9 +180,10 @@ function createInitialPlayState(demoMode: boolean) {
     encounterCount: 0,
     wallDrawingVisible: false,
     cameraCorruptedUntil: 0,
-    timeRemainingSeconds: demoMode ? 180 : 480,
-    totalDurationSeconds: demoMode ? 180 : 480,
+    timeRemainingSeconds: MISSION_DURATION_SECONDS,
+    totalDurationSeconds: MISSION_DURATION_SECONDS,
     timerPaused: false,
+    inspectionCatchInProgress: false,
     dialogueHistory: [] as EchoDialogueEntry[],
     latestSubtitle: null as string | null,
     horrorEventHistory: [] as HorrorEventType[],
@@ -350,9 +357,21 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     });
   },
 
+  loseInspectionLife: () => {
+    const state = get();
+    if (state.phase !== 'PLAYING') return;
+    const lives = Math.max(0, state.lives - 1);
+    set({ lives, stability: Math.ceil(lives * 100 / 3) });
+    if (lives === 0) {
+      state.executeGameAction({ type: 'END_GAME', ending: 'ASSIMILATION' });
+      return;
+    }
+    state.showBanner('THE SOAKER FOUND YOU', `${lives} ${lives === 1 ? 'life' : 'lives'} left. Keep moving.`, 'danger');
+  },
+
   tickSecond: () => {
     const state = get();
-    if (state.phase !== 'PLAYING' || state.timerPaused) return;
+    if (state.phase !== 'PLAYING' || state.timerPaused || state.inspectionCatchInProgress) return;
 
     const now = Date.now();
     const activeEffects = state.activeEffects.filter((e) => e.expiresAt > now);
@@ -381,6 +400,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (nextTime <= 0 && !state.settings.untimedMode) {
       set({
         timeRemainingSeconds: 0,
+        stability: 0,
+        lives: 0,
         endingType: 'ASSIMILATION',
         phase: 'ENDING',
       });
@@ -681,7 +702,6 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           case 'MONSTER_APPROACH':
             set({ monsterLocation: state.currentRoom });
             get().triggerJumpscare('CLOSEUP', `${state.monsterProfile?.name || 'THE ENTITY'} IS IN THE ROOM!`);
-            get().executeGameAction({ type: 'REDUCE_STABILITY', value: 18 });
             break;
           case 'FALSE_WARNING':
             soundEngine.playBreachAlarm();
@@ -700,6 +720,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         set({
           endingType: ending,
           stability: ending === 'ASSIMILATION' ? 0 : state.stability,
+          lives: ending === 'ASSIMILATION' ? 0 : state.lives,
           phase: 'ENDING',
         });
         return { ok: true, message: `Ending triggered: ${ending}.` };

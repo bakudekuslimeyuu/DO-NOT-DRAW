@@ -17,7 +17,7 @@ import { isolateDrawingFromPaper } from '../utils/imageProcessing';
 import { Room3DViewport } from './Room3DViewport';
 import { HUD } from './HUD';
 import { SketchPad } from './SketchPad';
-import { EchoTerminal } from './EchoTerminal';
+import { useEchoPushToTalk } from './useEchoPushToTalk';
 import { PuzzleInteractionModal } from './PuzzleInteractionModal';
 import { SettingsModal } from './SettingsModal';
 import { soundEngine } from '../audio/soundEngine';
@@ -46,7 +46,6 @@ export const GameSession: React.FC = () => {
 
   const [selectedHotspot, setSelectedHotspot] = useState<RoomHotspot | null>(null);
   const [scannerMode, setScannerMode] = useState<'NONE' | 'OBJECT' | 'SKETCH_TOOL' | 'SKETCH_COMPANION'>('NONE');
-  const [showEcho, setShowEcho] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showPause, setShowPause] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -72,14 +71,13 @@ export const GameSession: React.FC = () => {
     setTimerPaused(paused);
   }, [scannerMode, showSettings, showPause, pendingObject, pendingSketch, setTimerPaused]);
 
-  // Quick hotkeys [1] Scan Object, [2] Sketchbook, [3] ECHO, [I] Inventory
+  // Quick hotkeys for supplies, sketchbook, and inventory.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (scannerMode !== 'NONE' || showEcho || showSettings || selectedHotspot || pendingObject || pendingSketch) {
+      if (scannerMode !== 'NONE' || showSettings || selectedHotspot || pendingObject || pendingSketch) {
         if (e.code === 'Escape') {
           setSelectedHotspot(null);
-          setShowEcho(false);
           setShowSettings(false);
           setDrawerOpen(false);
         }
@@ -93,10 +91,6 @@ export const GameSession: React.FC = () => {
         if (document.pointerLockElement) document.exitPointerLock();
         soundEngine.playClick();
         setScannerMode('SKETCH_TOOL');
-      } else if (e.key === '3') {
-        if (document.pointerLockElement) document.exitPointerLock();
-        soundEngine.playClick();
-        setShowEcho(true);
       } else if (e.key.toLowerCase() === 'i') {
         if (document.pointerLockElement) document.exitPointerLock();
         soundEngine.playClick();
@@ -105,7 +99,7 @@ export const GameSession: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [scannerMode, showEcho, showSettings, selectedHotspot, pendingObject, pendingSketch]);
+  }, [scannerMode, showSettings, selectedHotspot, pendingObject, pendingSketch]);
 
   // 1-second game clock
   useEffect(() => {
@@ -333,13 +327,13 @@ export const GameSession: React.FC = () => {
   const uiBlocking = Boolean(
     selectedHotspot ||
       scannerMode !== 'NONE' ||
-      showEcho ||
       showSettings ||
       showPause ||
       drawerOpen ||
       pendingObject ||
       pendingSketch
   );
+  const echoStatus = useEchoPushToTalk(uiBlocking);
 
   return (
     <>
@@ -352,21 +346,7 @@ export const GameSession: React.FC = () => {
       <HUD
         drawerOpen={drawerOpen}
         onToggleDrawer={() => setDrawerOpen((v) => !v)}
-        onOpenObjectScanner={() => {
-          soundEngine.playClick();
-          setDrawerOpen(false);
-          setScannerMode('OBJECT');
-        }}
-        onOpenSketchbook={() => {
-          soundEngine.playClick();
-          setDrawerOpen(false);
-          setScannerMode('SKETCH_TOOL');
-        }}
-        onOpenEcho={() => {
-          soundEngine.playClick();
-          setDrawerOpen(false);
-          setShowEcho(true);
-        }}
+        echoStatus={echoStatus}
         onOpenSettings={() => {
           setDrawerOpen(false);
           setShowSettings(true);
@@ -559,7 +539,6 @@ export const GameSession: React.FC = () => {
         </div>
       )}
 
-      {showEcho && <EchoTerminal onClose={() => setShowEcho(false)} />}
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
 
       {/* ESC Pause Menu */}

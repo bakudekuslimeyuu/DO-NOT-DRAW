@@ -1,9 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import {
-  Package,
-  Pencil,
-  Radio,
-  Briefcase,
   Settings,
   LogOut,
   Shield,
@@ -20,9 +16,7 @@ import type { InventoryItem } from '../../shared/types';
 interface HUDProps {
   drawerOpen: boolean;
   onToggleDrawer: () => void;
-  onOpenObjectScanner: () => void;
-  onOpenSketchbook: () => void;
-  onOpenEcho: () => void;
+  echoStatus: 'idle' | 'listening' | 'thinking';
   onOpenSettings: () => void;
   onUseItem: (item: InventoryItem) => void;
   onUseCompanion: () => void;
@@ -37,9 +31,7 @@ function formatTime(secs: number): string {
 export const HUD: React.FC<HUDProps> = ({
   drawerOpen,
   onToggleDrawer,
-  onOpenObjectScanner,
-  onOpenSketchbook,
-  onOpenEcho,
+  echoStatus,
   onOpenSettings,
   onUseItem,
   onUseCompanion,
@@ -48,7 +40,7 @@ export const HUD: React.FC<HUDProps> = ({
   const currentObjective = useGameStore((s) => s.currentObjective);
   const timeRemainingSeconds = useGameStore((s) => s.timeRemainingSeconds);
   const threatLevel = useGameStore((s) => s.threatLevel);
-  const stability = useGameStore((s) => s.stability);
+  const lives = useGameStore((s) => s.lives);
   const stamina = useGameStore((s) => s.stamina);
   const isCrouching = useGameStore((s) => s.isCrouching);
   const noiseLevel = useGameStore((s) => s.noiseLevel);
@@ -62,45 +54,11 @@ export const HUD: React.FC<HUDProps> = ({
   const settings = useGameStore((s) => s.settings);
   const resetToTitle = useGameStore((s) => s.resetToTitle);
 
-  const [tabHeld, setTabHeld] = useState(false);
-  const [briefReveal, setBriefReveal] = useState(true);
-
-  // Hold TAB to reveal full HUD; also briefly reveal for 4.5s whenever objective/room/ink changes
-  useEffect(() => {
-    setBriefReveal(true);
-    const t = setTimeout(() => setBriefReveal(false), 4500);
-    return () => clearTimeout(t);
-  }, [currentRoom, currentObjective, inkEnergy]);
-
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (e.code === 'Tab') {
-        e.preventDefault();
-        setTabHeld(true);
-      }
-    };
-    const up = (e: KeyboardEvent) => {
-      if (e.code === 'Tab') {
-        e.preventDefault();
-        setTabHeld(false);
-      }
-    };
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-    };
-  }, []);
-
   const room = ROOMS[currentRoom];
-  const showFullHud = tabHeld || briefReveal || drawerOpen;
-  const lowHealth = stability <= 34;
-  const activeHearts = stability > 66 ? 3 : stability > 33 ? 2 : stability > 0 ? 1 : 0;
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 40, pointerEvents: 'none' }}>
-      {/* TOP BAR — Visible briefly on change or while holding TAB */}
+      {/* Objective and mission timer */}
       <div
         style={{
           position: 'absolute',
@@ -111,8 +69,6 @@ export const HUD: React.FC<HUDProps> = ({
           gridTemplateColumns: '1fr auto 1fr',
           alignItems: 'start',
           gap: 16,
-          opacity: showFullHud ? 1 : 0,
-          transition: 'opacity 0.35s ease',
         }}
       >
         {/* TOP LEFT: Location & Objective */}
@@ -142,7 +98,7 @@ export const HUD: React.FC<HUDProps> = ({
         </div>
 
         {/* TOP RIGHT: Threat, Ink Energy, Utility Icons */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-start', gap: 12, pointerEvents: showFullHud ? 'auto' : 'none' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-start', gap: 12, pointerEvents: 'auto' }}>
           <div style={{ minWidth: 170, display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'right' }}>
             <div style={{ fontSize: 10, color: threatLevel > 65 ? '#dc2626' : '#d4d4d8', letterSpacing: '0.16em' }}>
               THREAT {threatLevel}%
@@ -323,44 +279,11 @@ export const HUD: React.FC<HUDProps> = ({
           </div>
         )}
 
-        {/* Action buttons appear only while holding TAB or drawer open */}
-        {showFullHud && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '5px 8px',
-              background: 'rgba(5, 5, 7, 0.82)',
-              border: '1px solid rgba(255,255,255,0.2)',
-              pointerEvents: 'auto',
-            }}
-          >
-            <button className="lab-btn" style={{ padding: '6px 11px', fontSize: 11 }} onClick={onOpenObjectScanner}>
-              <Package size={13} /> [1] SUPPLIES
-            </button>
-            <button className="lab-btn" style={{ padding: '6px 11px', fontSize: 11 }} onClick={onOpenSketchbook}>
-              <Pencil size={13} /> [2] DRAW
-            </button>
-            <button className="lab-btn" style={{ padding: '6px 11px', fontSize: 11 }} onClick={onOpenEcho}>
-              <Radio size={13} /> [3] ECHO
-            </button>
-            <button
-              className="lab-btn"
-              style={{ padding: '6px 11px', fontSize: 11 }}
-              onClick={() => {
-                soundEngine.playClick();
-                onToggleDrawer();
-              }}
-            >
-              <Briefcase size={13} /> [I] ITEMS ({inventory.length})
-            </button>
-            {activeCompanion && (
-              <button className="lab-btn" style={{ padding: '6px 10px', fontSize: 11 }} onClick={onUseCompanion}>
-                <Sparkles size={12} /> {activeCompanion.name} ({activeCompanion.usesRemaining})
-              </button>
-            )}
-          </div>
+        {activeCompanion && (
+          <button className="lab-btn" style={{ padding: '6px 10px', fontSize: 11, pointerEvents: 'auto' }}
+            onClick={onUseCompanion}>
+            <Sparkles size={12} /> {activeCompanion.name} ({activeCompanion.usesRemaining})
+          </button>
         )}
 
         {/* 3 Small Health Icons + Noise Ring + Crouch/Flashlight whisper */}
@@ -380,17 +303,21 @@ export const HUD: React.FC<HUDProps> = ({
             />
           )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div aria-label={`${lives} of 3 lives remaining`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {[0, 1, 2].map((i) => {
-              const filled = i < activeHearts;
-              const color = !filled ? 'rgba(255,255,255,0.16)' : lowHealth ? '#dc2626' : '#e4e4e7';
+              const filled = i < lives;
+              const color = !filled ? 'rgba(255,255,255,0.16)' : lives === 1 ? '#dc2626' : '#e4e4e7';
               return <Heart key={i} size={13} color={color} fill={filled ? color : 'none'} />;
             })}
             {shieldActive && <Shield size={13} color="#e4e4e7" />}
           </div>
 
           <span style={{ fontSize: 10, color: 'rgba(212,212,216,0.45)', letterSpacing: '0.14em' }}>
-            {isCrouching ? 'CROUCH' : flashlightOn ? '[F] LIGHT ON' : '[F] LIGHT OFF'} • [TAB] HUD
+            {isCrouching ? 'CROUCH' : flashlightOn ? '[F] LIGHT ON' : '[F] LIGHT OFF'}
+          </span>
+          <span role="status" style={{ fontSize: 11, color: '#a5f3fc' }}>
+            {echoStatus === 'listening' ? 'Listening · release T to send'
+              : echoStatus === 'thinking' ? 'Echo is replying…' : 'Hold T to talk to Echo'}
           </span>
         </div>
       </div>

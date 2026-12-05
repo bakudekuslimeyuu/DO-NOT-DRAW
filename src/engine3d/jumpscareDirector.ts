@@ -110,13 +110,13 @@ export class JumpscareDirector {
       if (this.intensity === 'LOW' && this.t >= 1.35) {
         // LOW intensity: reveal + split only, vanishes in darkness, NO lunge
         this.finish(false);
-      } else if (this.t >= 3.1) {
+      } else if (this.t >= 2.8) {
         this.finish(true);
       }
     } else if (this.sequence === 'BEHIND_YOU') {
       if (this.intensity === 'LOW' && this.t >= 0.85) {
         this.finish(false);
-      } else if (this.t >= 2.4) {
+      } else if (this.t >= 1.65) {
         this.finish(true);
       }
     }
@@ -160,8 +160,9 @@ export class JumpscareDirector {
 
     // MAIN_LUNGE or BEHIND_YOU timeline
     const isBehind = this.sequence === 'BEHIND_YOU';
-    const splitDur = isBehind ? 0.6 : 1.0;
-    const lungeEnd = splitDur + 1.3;
+    const splitDur = isBehind ? 0.36 : 1.0;
+    const lungeDuration = isBehind ? 0.5 : 1.0;
+    const lungeEnd = splitDur + lungeDuration;
     const throatEnd = lungeEnd + 0.4;
 
     // 1. BUILD-UP (-4.0 -> -2.0s)
@@ -206,7 +207,7 @@ export class JumpscareDirector {
         fadeBlack: this.intensity === 'LOW' && p > 0.82 ? (p - 0.82) * 5 : 0,
         cameraShake: (0.08 + p * 0.14) * shakeScale,
         chromaticSpike: 0.25 + p * 0.35,
-        monsterDistance: isBehind ? 2.2 : 3.5,
+        monsterDistance: isBehind ? 1.7 : 3.5,
         jawOpen: easedJaw,
         lockCamera: true,
       };
@@ -225,15 +226,15 @@ export class JumpscareDirector {
       };
     }
 
-    // 4. LUNGE (splitDur -> lungeEnd: 3.5m -> 0.2m ease-in)
+    // 4. Rapid approach, followed by a close-up before the blackout.
     if (t < lungeEnd) {
       if (!this.playedScream) {
         this.playedScream = true;
         soundEngine.playLungeScream();
       }
-      const p = (t - splitDur) / 1.3;
-      const easeIn = p * p * p;
-      const startDist = isBehind ? 2.2 : 3.5;
+      const p = (t - splitDur) / lungeDuration;
+      const easeIn = p * p;
+      const startDist = isBehind ? 1.7 : 3.5;
       const dist = THREE.MathUtils.lerp(startDist, 0.22, easeIn);
       return {
         ...IDLE_FRAME,

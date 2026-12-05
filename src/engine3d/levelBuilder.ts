@@ -18,6 +18,15 @@ export interface RailViewpoint {
   pitch: number;
 }
 
+export const HIDING_SPOTS = [
+  { id: 'hide_chamber_crate', label: 'Chamber crate', room: 'containment_chamber', x: -2, z: 2.3, height: 1.25 },
+  { id: 'hide_airlock_closet', label: 'Airlock closet', room: 'containment_chamber', x: 2.4, z: -3.2, height: 2.2 },
+  { id: 'hide_corridor_closet', label: 'Service closet', room: 'observation_corridor', x: 2, z: -10.4, height: 2.2 },
+  { id: 'hide_corridor_box', label: 'Supply box', room: 'observation_corridor', x: 2, z: -19.8, height: 1.25 },
+  { id: 'hide_core_closet', label: 'Core closet', room: 'imagination_core', x: -2.4, z: -29.6, height: 2.2 },
+  { id: 'hide_core_crate', label: 'Exit crate', room: 'imagination_core', x: 4.6, z: -33.8, height: 1.25 },
+] as const;
+
 export const RAIL_VIEWPOINTS: RailViewpoint[] = [
   { id: 'vp_chamber_spawn', label: 'Chamber Center', room: 'containment_chamber', pos: [0, 1.65, 3.6], yaw: 0, pitch: 0 },
   { id: 'vp_chamber_vent', label: 'Vent Grille', room: 'containment_chamber', pos: [3.2, 1.5, 2.2], yaw: -Math.PI / 2, pitch: -0.15 },
@@ -26,6 +35,9 @@ export const RAIL_VIEWPOINTS: RailViewpoint[] = [
   { id: 'vp_corridor_lockers', label: 'Storage Lockers', room: 'observation_corridor', pos: [0, 1.65, -15.5], yaw: -Math.PI / 2, pitch: 0 },
   { id: 'vp_core_center', label: 'Imagination Core', room: 'imagination_core', pos: [0, 1.7, -28.5], yaw: 0, pitch: 0 },
   { id: 'vp_exit', label: 'Escape Hatch', room: 'imagination_core', pos: [5.8, 1.65, -33], yaw: -Math.PI / 2, pitch: 0 },
+  ...HIDING_SPOTS.map((spot): RailViewpoint => ({
+    id: spot.id, label: spot.label, room: spot.room, pos: [spot.x, 1.65, spot.z + 1.45], yaw: 0, pitch: 0,
+  })),
 ];
 
 export interface BuiltLevel {
@@ -561,6 +573,24 @@ export function buildLab09Level(
   keypad.position.set(-3.8, 1.5, -30.3);
   scene.add(keypad);
   registerHotspot(keypad, 'imagination_core', 'final_exit_airlock');
+
+  const shelterMarker = new THREE.MeshBasicMaterial({ color: 0x67e8f9 });
+  disposables.push(shelterMarker);
+  for (const spot of HIDING_SPOTS) {
+    const shelter = new THREE.Group();
+    const shell = new THREE.Mesh(new THREE.BoxGeometry(0.95, spot.height, 0.9), steelMat);
+    shell.position.y = spot.height / 2;
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.8, spot.height - 0.14, 0.05), darkMetalMat);
+    door.position.set(0, spot.height / 2, 0.46);
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.11, 0.055), shelterMarker);
+    marker.position.set(0, spot.height - 0.18, 0.5);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.22, 0.055), steelMat);
+    handle.position.set(0.26, spot.height / 2, 0.51);
+    shelter.position.set(spot.x, 0, spot.z);
+    shelter.add(shell, door, marker, handle);
+    scene.add(shelter);
+    addCollider(spot.x - 0.48, 0, spot.z - 0.45, spot.x + 0.48, spot.height, spot.z + 0.45);
+  }
 
   const exitSignTex = createSignDecalTexture('SURFACE EXIT', 'EMERGENCY EVACUATION', '#ef4444');
   disposables.push(exitSignTex);
