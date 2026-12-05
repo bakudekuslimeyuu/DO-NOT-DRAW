@@ -56,53 +56,48 @@ export const TitleScreen: React.FC = () => {
         padding: '28px 40px',
       }}
     >
-      {/* Atmospheric Dark Lab Corridor Background SVG */}
-      <svg
-        viewBox="0 0 1600 900"
-        preserveAspectRatio="xMidYMid slice"
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 0 }}
-      >
-        <defs>
-          <radialGradient id="redLampGlow" cx="50%" cy="22%" r="45%">
-            <stop offset="0%" stopColor="#dc2626" stopOpacity="0.45" />
-            <stop offset="55%" stopColor="#7f1d1d" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#050507" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="coldHallGlow" cx="50%" cy="55%" r="35%">
-            <stop offset="0%" stopColor="#1e3a5f" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#050507" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        <rect width="1600" height="900" fill="#050507" />
-        {/* Corridor Perspective Lines */}
-        <polygon points="0,0 520,180 520,720 0,900" fill="#0b0c10" stroke="#18181b" strokeWidth="2" />
-        <polygon points="1600,0 1080,180 1080,720 1600,900" fill="#0b0c10" stroke="#18181b" strokeWidth="2" />
-        <polygon points="520,180 1080,180 1080,720 520,720" fill="#08080b" stroke="#27272a" strokeWidth="3" />
-        <polygon points="0,900 520,720 1080,720 1600,900" fill="#0d0e12" />
-        {/* Red hazard floor strip */}
-        <polygon points="480,745 1120,745 1280,860 320,860" fill="rgba(127, 29, 29, 0.28)" />
-
-        {/* Bulkhead Doorway */}
-        <rect x="610" y="240" width="380" height="480" fill="#030305" stroke="#2f1518" strokeWidth="14" />
-        <rect x="745" y="198" width="110" height="24" rx="10" fill="#dc2626" className="animate-flicker" />
-        <rect width="1600" height="900" fill="url(#redLampGlow)" />
-        <rect width="1600" height="900" fill="url(#coldHallGlow)" />
-
-        {/* Occasional Mysterious Silhouette in the Doorway */}
-        {silhouetteVisible && (
-          <g opacity="0.65">
-            <ellipse cx="800" cy="430" rx="44" ry="56" fill="#09090b" />
-            <path d="M740,720 L756,480 L844,480 L860,720 Z" fill="#070709" />
-            {/* Horned shadow branches */}
-            <path d="M775,390 L725,330 M825,390 L875,330" stroke="#18181b" strokeWidth="8" />
-            {/* Glowing red eyes */}
-            <circle cx="786" cy="422" r="4" fill="#ef4444" />
-            <circle cx="814" cy="422" r="4" fill="#ef4444" />
-            <circle cx="800" cy="404" r="3" fill="#ef4444" />
+      {/* Photorealistic Dark Red-Lit Lab Corridor Backdrop */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: -24,
+          zIndex: 0,
+          backgroundImage: 'url(/assets/rooms/title_corridor.png)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          filter: silhouetteVisible
+            ? 'brightness(0.55) contrast(1.25) saturate(1.1)'
+            : 'brightness(0.72) contrast(1.12)',
+          transition: 'filter 0.4s ease',
+        }}
+      />
+      {/* Cinematic Dark Gradient for Crisp Typography Readability */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: 1,
+          background:
+            'linear-gradient(90deg, rgba(4,4,6,0.92) 0%, rgba(4,4,6,0.68) 48%, rgba(4,4,6,0.28) 100%)',
+        }}
+      />
+      {/* Occasional Mysterious Silhouette & Glowing Eyes in the Doorway */}
+      {silhouetteVisible && (
+        <svg
+          viewBox="0 0 1600 900"
+          preserveAspectRatio="xMidYMid slice"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 2, pointerEvents: 'none' }}
+        >
+          <g opacity="0.72">
+            <ellipse cx="830" cy="430" rx="44" ry="58" fill="#060608" />
+            <path d="M770,740 L786,480 L874,480 L890,740 Z" fill="#050507" />
+            <path d="M805,390 L755,330 M855,390 L905,330" stroke="#0d0d10" strokeWidth="8" />
+            <circle cx="816" cy="422" r="4.5" fill="#ef4444" />
+            <circle cx="844" cy="422" r="4.5" fill="#ef4444" />
+            <circle cx="830" cy="404" r="3" fill="#ef4444" />
           </g>
-        )}
-      </svg>
+        </svg>
+      )}
 
       {/* Top Status Strip */}
       <div style={{ position: 'relative', zIndex: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

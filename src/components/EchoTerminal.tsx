@@ -136,7 +136,7 @@ export const EchoTerminal: React.FC<EchoTerminalProps> = ({ onClose }) => {
           background: 'rgba(3, 8, 10, 0.96)',
         }}
       >
-        {/* Header */}
+        {/* Header with INFRASTRUCTURE #674 glowing red eyes motif */}
         <div
           style={{
             padding: '14px 18px',
@@ -144,22 +144,30 @@ export const EchoTerminal: React.FC<EchoTerminalProps> = ({ onClose }) => {
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            background:
+              'radial-gradient(ellipse at 50% 0%, rgba(220,38,38,0.24) 0%, rgba(3,8,10,0.95) 75%)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <Radio size={16} color="#4ade80" />
             <div>
-              <div style={{ fontSize: 13, color: '#4ade80', fontWeight: 700, letterSpacing: '0.15em' }}>
-                ECHO // LAB-09 TERMINAL LINK
+              <div style={{ fontSize: 13, color: '#4ade80', fontWeight: 700, letterSpacing: '0.16em' }}>
+                INFRASTRUCTURE #674 // ECHO LINK
               </div>
-              <div style={{ fontSize: 10, color: '#71717a' }}>
-                ENTITY TRACKED: {monsterProfile?.name || 'UNKNOWN'}
+              <div style={{ fontSize: 10, color: '#fca5a5' }}>
+                UNAUTHORIZED ACCESS — ENTITY ALREADY INSIDE ({monsterProfile?.name || 'UNKNOWN'})
               </div>
             </div>
           </div>
-          <button className="lab-btn" style={{ padding: '5px 9px' }} onClick={onClose}>
-            <X size={15} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', gap: 8, opacity: 0.9 }} title="ECHO is watching">
+              <span style={{ width: 12, height: 5, borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 10px #ef4444' }} />
+              <span style={{ width: 12, height: 5, borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 10px #ef4444' }} />
+            </div>
+            <button className="lab-btn" style={{ padding: '5px 9px' }} onClick={onClose}>
+              <X size={15} />
+            </button>
+          </div>
         </div>
 
         {/* Transcript */}
